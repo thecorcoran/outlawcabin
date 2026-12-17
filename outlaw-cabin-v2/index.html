@@ -7,80 +7,74 @@
 </head>
 <body>
   <div id="app">
-    <!-- Top HUD -->
+    <!-- Slim Single-Row Top HUD -->
     <header class="hud" id="hud">
-      <div class="hud-row hud-top">
-        <div class="brand-group">
-          <div class="brand-badge">
-            <span class="brand-title">OUTLAW CABIN</span>
-            <span class="brand-sub">KRUZOF • KUPREANOF</span>
-          </div>
-          <div class="pill" id="hud-turn">Turn 1</div>
-          <div class="pill pill-tide" id="hud-tide" title="Tide shifts every 2 turns">🦀 Low Tide</div>
-          <div class="pill pill-weather" id="hud-weather">🌧️ Sitka Rain</div>
-        </div>
-        <div class="hud-controls">
-          <button class="icon-btn" id="btn-tech" type="button" title="Tech Tree">🌲 Tech</button>
-          <button class="icon-btn" id="btn-scores" type="button" title="Standings">🏆</button>
-          <button class="icon-btn" id="btn-new" type="button" title="New Match">↻</button>
-        </div>
+      <div class="hud-left">
+        <div class="tribe-chip" id="hud-tribe" title="Your Tribe">🏡 Family</div>
+        <div class="hud-metric" id="hud-stars" title="Supplies & income per turn">★ 8 <small>+4</small></div>
+        <div class="hud-metric hud-hide-xs" id="hud-sites" title="Controlled Coves & Headquarters">1 • 1/4 HQ</div>
+        <div class="hud-metric hud-hide-sm" id="hud-score" title="Total Score">250 pts</div>
       </div>
 
-      <div class="hud-row hud-stats">
-        <div class="stat-card">
-          <span class="stat-label">Tribe</span>
-          <span class="stat-val" id="hud-tribe">🏡 Family</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">Supplies</span>
-          <span class="stat-val" id="hud-stars">★ 8 <small>(+4)</small></span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">Coves / HQ</span>
-          <span class="stat-val" id="hud-sites">1 / 4 HQ</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">Score</span>
-          <span class="stat-val" id="hud-score">250</span>
-        </div>
+      <div class="hud-center">
+        <span class="pill" id="hud-turn">T1</span>
+        <button class="pill pill-tide" id="hud-tide" type="button" title="Tide shifts every 2 turns — click for details">🦀 Low 2t</button>
+        <button class="pill pill-weather" id="hud-weather" type="button" title="Current Sitka Sound weather">🌧️</button>
+      </div>
+
+      <div class="hud-controls">
+        <button class="icon-btn" id="btn-tech" type="button" title="Tech Tree (T)">
+          🌲<span class="btn-label"> Tech</span>
+          <span class="badge-dot hidden" id="tech-dot"></span>
+        </button>
+        <button class="icon-btn" id="btn-scores" type="button" title="Standings (S)">🏆</button>
+        <button class="icon-btn" id="btn-help" type="button" title="Controls (?)">?</button>
+        <button class="icon-btn" id="btn-new" type="button" title="New Match">↻</button>
       </div>
     </header>
 
-    <!-- Main Isometric Map -->
+    <!-- Full-Bleed Isometric Map -->
     <main class="stage" id="stage">
       <canvas id="game-canvas"></canvas>
 
       <!-- Floating Toast / Event Log -->
       <div class="toast hidden" id="toast"></div>
 
-      <!-- Tide Banner -->
-      <div class="tide-hint" id="tide-hint">Low Tide: Mud flats passable on foot</div>
-
-      <!-- Zoom Controls -->
-      <div class="zoom-controls">
-        <button class="zoom-btn" id="btn-zoom-in" type="button" aria-label="Zoom In">+</button>
-        <button class="zoom-btn" id="btn-zoom-out" type="button" aria-label="Zoom Out">−</button>
-        <button class="zoom-btn" id="btn-zoom-center" type="button" aria-label="Center on HQ">⌖</button>
+      <!-- Compact Camera Controls -->
+      <div class="cam-rail">
+        <button class="cam-btn" id="btn-zoom-in" type="button" title="Zoom In (+)" aria-label="Zoom In">+</button>
+        <button class="cam-btn" id="btn-zoom-out" type="button" title="Zoom Out (-)" aria-label="Zoom Out">−</button>
+        <button class="cam-btn" id="btn-zoom-center" type="button" title="Center HQ (H)" aria-label="Center on HQ">⌖</button>
       </div>
-    </main>
 
-    <!-- Bottom Context Dock -->
-    <footer class="dock" id="dock">
-      <div class="dock-header">
-        <div class="selection-info">
-          <span class="sel-icon" id="sel-icon">🌲</span>
-          <div class="sel-text">
-            <div class="sel-title-row">
-              <span class="sel-title" id="sel-title">Old-Growth Spruce</span>
-              <span class="sel-tag" id="sel-tag">DEF +40%</span>
+      <!-- Compact Floating Bottom Context Dock -->
+      <footer class="dock" id="dock">
+        <div class="dock-main">
+          <div class="selection-info">
+            <div class="sel-avatar" id="sel-avatar">
+              <span class="sel-icon" id="sel-icon">🌲</span>
             </div>
-            <div class="sel-sub" id="sel-sub">Tap a unit or cove to act • Drag to pan</div>
+            <div class="sel-text">
+              <div class="sel-title-row">
+                <span class="sel-title" id="sel-title">Sitka Sound</span>
+                <span class="sel-tag" id="sel-tag">DEF +40%</span>
+              </div>
+              <div class="sel-sub" id="sel-sub">Tap unit or cove • Drag to pan</div>
+            </div>
+          </div>
+
+          <div class="turn-controls">
+            <button class="next-unit-btn" id="btn-next-unit" type="button" title="Next Ready Unit (Tab / N)">
+              ▸ <span id="ready-count">1</span>
+            </button>
+            <button class="end-turn-btn" id="btn-end-turn" type="button" title="End Turn (Space)">
+              End →
+            </button>
           </div>
         </div>
-        <button class="end-turn-btn" id="btn-end-turn" type="button">End Turn →</button>
-      </div>
-      <div class="dock-actions" id="dock-actions"></div>
-    </footer>
+        <div class="dock-actions hidden" id="dock-actions"></div>
+      </footer>
+    </main>
   </div>
 
   <!-- Setup Modal -->
@@ -132,6 +126,25 @@
         <button class="close-btn" id="btn-close-scores" type="button">✕</button>
       </div>
       <div id="scores-list" class="scores-list"></div>
+    </div>
+  </div>
+
+  <!-- Controls Help Modal -->
+  <div class="modal-backdrop hidden" id="modal-help">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Controls &amp; Shortcuts</h2>
+        <button class="close-btn" id="btn-close-help" type="button">✕</button>
+      </div>
+      <div class="help-list">
+        <div class="help-row"><span>Tap / Click Tile</span><strong>Select unit, cove, or move / attack</strong></div>
+        <div class="help-row"><span>Drag Map / WASD</span><strong>Pan across Kruzof &amp; Kupreanof</strong></div>
+        <div class="help-row"><span>Scroll / Pinch / + −</span><strong>Zoom smoothly toward pointer</strong></div>
+        <div class="help-row"><span>Tab or N</span><strong>Jump to next ready unit</strong></div>
+        <div class="help-row"><span>Space / Enter</span><strong>End Turn</strong></div>
+        <div class="help-row"><span>T / S / H</span><strong>Tech Tree / Standings / Center HQ</strong></div>
+        <div class="help-row"><span>Esc</span><strong>Deselect or close panel</strong></div>
+      </div>
     </div>
   </div>
 

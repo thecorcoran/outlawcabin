@@ -1,6 +1,12 @@
 import { TERRAINS, TRIBES, UNITS } from '../data/catalog';
-import { getAttackableEnemies, getReachableTiles, getUnitAt } from '../engine/rules';
-import type { GameState, TerrainType, Tile } from '../engine/types';
+import {
+  getAttackableEnemies,
+  getReachableTiles,
+  getUnitAt,
+  previewCombat,
+} from '../engine/rules';
+import type { CombatPreview, GameState, TerrainType, Tile } from '../engine/types';
+import { drawSiteStructure, drawUnitSprite } from './sprites';
 
 export interface Camera {
   zoom: number;
@@ -15,6 +21,7 @@ export class IsoRenderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   public camera: Camera = { zoom: 1.0, panX: 0, panY: 0 };
+  public hoveredTile: { r: number; c: number } | null = null;
   private width = 600;
   private height = 400;
 
@@ -35,6 +42,20 @@ export class IsoRenderer {
     this.canvas.width = Math.floor(this.width * dpr);
     this.canvas.height = Math.floor(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  public zoomAt(factor: number, sx?: number, sy?: number): void {
+    const oldZoom = this.camera.zoom;
+    const newZoom = Math.max(0.55, Math.min(2.3, oldZoom * factor));
+    if (newZoom === oldZoom) return;
+    if (sx !== undefined && sy !== undefined) {
+      const dx = sx - this.width / 2 - this.camera.panX;
+      const dy = sy - this.height / 2 - this.camera.panY;
+      const ratio = newZoom / oldZoom;
+      this.camera.panX -= dx * (ratio - 1);
+      this.camera.panY -= dy * (ratio - 1);
+    }
+    this.camera.zoom = newZoom;
   }
 
   public centerOnTile(state: GameState, r: number, c: number): void {
@@ -142,14 +163,14 @@ export class IsoRenderer {
         ? getUnitAt(state, state.selectedTile.r, state.selectedTile.c)
         : null;
     const reachableSet = new Set<string>();
-    const attackSet = new Set<string>();
+    const attackPreviews = new Map<string, CombatPreview>();
 
     if (selectedUnit && selectedUnit.tribe === human && state.activeTribe === human) {
       for (const p of getReachableTiles(state, selectedUnit)) {
         reachableSet.add(`${p.r},${p.c}`);
       }
       for (const e of getAttackableEnemies(state, selectedUnit)) {
-        attackSet.add(`${e.r},${e.c}`);
+        attackPreviews.set(`${e.r},${e.c}`, previewCombat(state, selectedUnit, e));
       }
     }
 
@@ -195,35 +216,43 @@ export class IsoRenderer {
 
         // Site (Cove / Cabin / Den / Station / Lodge)
         if (tile.siteId) {
-          this.drawSite(state, tile.siteId, pos.x, pos.y);
+          this.drawSite(state, tile.siteId, pos.x, pos.y, nowMs);
         }
 
         // Reachable move highlight
         const key = `${r},${c}`;
         if (reachableSet.has(key)) {
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
           this.fillDiamond(pos.x, pos.y);
           ctx.beginPath();
-          ctx.arc(pos.x, pos.y, 4.5, 0, Math.PI * 2);
+          ctx.arc(pos.x, pos.y, 4.2, 0, Math.PI * 2);
           ctx.fillStyle = '#bae6fd';
           ctx.fill();
         }
 
         // Attackable enemy highlight
-        if (attackSet.has(key)) {
-          const pulse = 0.55 + 0.35 * Math.sin(nowMs / 180);
+        const combatPrev = attackPreviews.get(key);
+        if (combatPrev) {
+          const pulse = 0.6 + 0.35 * Math.sin(nowMs / 170);
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.24)';
+          this.fillDiamond(pos.x, pos.y);
           this.drawTileOutline(pos.x, pos.y, '#ef4444', 3, pulse);
+        }
+
+        // Subtle hovered tile highlight
+        if (this.hoveredTile && this.hoveredTile.r === r && this.hoveredTile.c === c) {
+          this.drawTileOutline(pos.x, pos.y, '#ffffff', 1.6, 0.55);
         }
 
         // Selected tile highlight
         if (state.selectedTile && state.selectedTile.r === r && state.selectedTile.c === c) {
-          this.drawTileOutline(pos.x, pos.y, '#fde68a', 2.6, 0.95);
+          this.drawTileOutline(pos.x, pos.y, '#fde68a', 2.8, 0.95);
         }
 
         // Unit on tile
         const unit = getUnitAt(state, r, c);
         if (unit) {
-          this.drawUnit(state, unit.id, pos.x, pos.y, nowMs);
+          this.drawUnit(state, unit.id, pos.x, pos.y, nowMs, combatPrev);
         }
       }
     }
@@ -442,36 +471,43 @@ export class IsoRenderer {
     }
   }
 
-  private drawSite(state: GameState, siteId: string, x: number, y: number): void {
+  private drawSite(
+    state: GameState,
+    siteId: string,
+    x: number,
+    y: number,
+    nowMs: number,
+  ): void {
     const site = state.sites[siteId];
     if (!site) return;
     const ctx = this.ctx;
     const ownerColor = site.owner ? TRIBES[site.owner].color : '#64748b';
-    const icon = site.owner ? TRIBES[site.owner].icon : '⛺';
 
     // Base pad
-    ctx.fillStyle = ownerColor;
+    ctx.fillStyle = `${ownerColor}cc`;
     ctx.beginPath();
-    ctx.ellipse(x, y, 14, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 1, 16, 7.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#fef3c7';
+    ctx.strokeStyle = site.isCapital ? '#fef08a' : 'rgba(255,255,255,0.6)';
     ctx.lineWidth = site.isCapital ? 2 : 1;
     ctx.stroke();
 
-    // Icon
-    ctx.font = '15px sans-serif';
+    // Custom structure silhouette (Cabin / Bear Den / Ranger Station / Scenic Lodge / Camp)
+    ctx.save();
+    ctx.translate(x, y);
+    drawSiteStructure(ctx, site.owner, site.isCapital, nowMs);
+    ctx.restore();
+
+    // Compact Nameplate
+    ctx.font = '700 8.5px Inter, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(icon, x, y - 8);
-
-    // Nameplate
-    ctx.font = '700 8.5px Inter, sans-serif';
-    const label = `${site.isCapital ? '★ ' : ''}${site.name} Lv${site.level}`;
+    const label = `${site.isCapital ? '★ ' : ''}${site.name} ${site.level}`;
     const w = ctx.measureText(label).width + 8;
-    ctx.fillStyle = 'rgba(7, 20, 28, 0.85)';
-    ctx.fillRect(x - w / 2, y + 6, w, 12);
+    ctx.fillStyle = 'rgba(7, 20, 28, 0.86)';
+    ctx.fillRect(x - w / 2, y + 6, w, 11.5);
     ctx.fillStyle = site.owner ? TRIBES[site.owner].accent : '#cbd5e1';
-    ctx.fillText(label, x, y + 12);
+    ctx.fillText(label, x, y + 11.8);
   }
 
   private drawUnit(
@@ -480,6 +516,7 @@ export class IsoRenderer {
     x: number,
     y: number,
     nowMs: number,
+    combatPreview?: CombatPreview,
   ): void {
     const unit = state.units[unitId];
     if (!unit) return;
@@ -487,50 +524,91 @@ export class IsoRenderer {
     const tribe = TRIBES[unit.tribe];
     const ctx = this.ctx;
 
-    const isReady = unit.tribe === state.config.humanTribe && (!unit.moved || !unit.attacked);
-    const bob = isReady ? Math.sin(nowMs / 260) * 1.6 : 0;
-    const uy = y - 14 + bob;
+    const isHuman = unit.tribe === state.config.humanTribe;
+    const isExhausted = isHuman && unit.moved && unit.attacked;
+    const isReady = isHuman && !isExhausted;
 
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.beginPath();
-    ctx.ellipse(x, y - 2, 11, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 1, 13, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Token body
+    // Team base ring so faction ownership is immediately legible under every character
     ctx.beginPath();
-    ctx.arc(x, uy, 12, 0, Math.PI * 2);
-    ctx.fillStyle = tribe.color;
+    ctx.ellipse(x, y, 13.5, 6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = `${tribe.color}55`;
     ctx.fill();
-    ctx.lineWidth = isReady ? 2.4 : 1.3;
-    ctx.strokeStyle = isReady ? '#fef08a' : 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = isReady ? 2.2 : 1.5;
+    ctx.strokeStyle = isReady ? '#fef08a' : tribe.color;
     ctx.stroke();
 
-    // Dim slightly if exhausted
-    if (unit.tribe === state.config.humanTribe && unit.moved && unit.attacked) {
-      ctx.fillStyle = 'rgba(0,0,0,0.32)';
-      ctx.fill();
+    // Ready-unit subtle pulse ring
+    if (isReady) {
+      const pulse = 0.25 + 0.25 * Math.sin(nowMs / 280);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 16.5, 7.5, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // Glyph
-    ctx.font = '13px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(def.icon, x, uy + 0.5);
+    // Bespoke character sprite (bear looks like a bear, tourist looks like a tourist, etc.)
+    ctx.save();
+    ctx.translate(x, y - 1);
+    if (isExhausted) {
+      ctx.globalAlpha = 0.62;
+    }
+    drawUnitSprite(ctx, def.id, nowMs, 1.05);
+    ctx.restore();
 
-    // HP Bar
+    // Compact HP Bar + HP badge above character
+    const topY = def.domain === 'air' ? y - 38 : y - 33;
     const barW = 24;
     const barH = 4;
     const ratio = Math.max(0, unit.hp / unit.maxHp);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(x - barW / 2, uy - 17, barW, barH);
+
+    ctx.fillStyle = 'rgba(7, 20, 28, 0.9)';
+    ctx.fillRect(x - barW / 2 - 1, topY - 1, barW + 2, barH + 2);
     ctx.fillStyle = ratio > 0.5 ? '#22c55e' : ratio > 0.25 ? '#f59e0b' : '#ef4444';
-    ctx.fillRect(x - barW / 2, uy - 17, barW * ratio, barH);
+    ctx.fillRect(x - barW / 2, topY, barW * ratio, barH);
 
     // Numeric HP pill
-    ctx.font = '800 8px Inter, sans-serif';
+    ctx.font = '800 8.5px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#061218';
+    ctx.fillText(`${unit.hp}`, x + barW / 2 + 3.5, topY + 2.5);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(`${unit.hp}`, x + barW / 2 + 6, uy - 15);
+    ctx.fillText(`${unit.hp}`, x + barW / 2 + 2.5, topY + 2);
+
+    // On-map combat preview pill when this enemy can be attacked!
+    if (combatPreview) {
+      const tag = combatPreview.defenderWillDie
+        ? `⚔ -${combatPreview.attackerDamage} KILL`
+        : combatPreview.defenderDamage > 0
+          ? `⚔ -${combatPreview.attackerDamage} / -${combatPreview.defenderDamage}`
+          : `⚔ -${combatPreview.attackerDamage}`;
+      ctx.font = '800 8.5px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(tag).width + 10;
+      const py = topY - 12;
+      ctx.fillStyle = combatPreview.defenderWillDie
+        ? 'rgba(185, 28, 28, 0.95)'
+        : 'rgba(15, 23, 42, 0.92)';
+      ctx.strokeStyle = combatPreview.defenderWillDie ? '#fca5a5' : '#ef4444';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(x - tw / 2, py - 6.5, tw, 13, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(tag, x, py + 0.5);
+    }
   }
 
   private drawIslandLabel(state: GameState, r: number, c: number, text: string): void {
