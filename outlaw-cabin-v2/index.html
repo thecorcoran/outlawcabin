@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Outlaw Cabin: Sitka Sound — Kruzof &amp; Kupreanof</title>
+</head>
+<body>
+  <div id="app">
+    <!-- Top HUD -->
+    <header class="hud" id="hud">
+      <div class="hud-row hud-top">
+        <div class="brand-group">
+          <div class="brand-badge">
+            <span class="brand-title">OUTLAW CABIN</span>
+            <span class="brand-sub">KRUZOF • KUPREANOF</span>
+          </div>
+          <div class="pill" id="hud-turn">Turn 1</div>
+          <div class="pill pill-tide" id="hud-tide" title="Tide shifts every 2 turns">🦀 Low Tide</div>
+          <div class="pill pill-weather" id="hud-weather">🌧️ Sitka Rain</div>
+        </div>
+        <div class="hud-controls">
+          <button class="icon-btn" id="btn-tech" type="button" title="Tech Tree">🌲 Tech</button>
+          <button class="icon-btn" id="btn-scores" type="button" title="Standings">🏆</button>
+          <button class="icon-btn" id="btn-new" type="button" title="New Match">↻</button>
+        </div>
+      </div>
+
+      <div class="hud-row hud-stats">
+        <div class="stat-card">
+          <span class="stat-label">Tribe</span>
+          <span class="stat-val" id="hud-tribe">🏡 Family</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Supplies</span>
+          <span class="stat-val" id="hud-stars">★ 8 <small>(+4)</small></span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Coves / HQ</span>
+          <span class="stat-val" id="hud-sites">1 / 4 HQ</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Score</span>
+          <span class="stat-val" id="hud-score">250</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Isometric Map -->
+    <main class="stage" id="stage">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Floating Toast / Event Log -->
+      <div class="toast hidden" id="toast"></div>
+
+      <!-- Tide Banner -->
+      <div class="tide-hint" id="tide-hint">Low Tide: Mud flats passable on foot</div>
+
+      <!-- Zoom Controls -->
+      <div class="zoom-controls">
+        <button class="zoom-btn" id="btn-zoom-in" type="button" aria-label="Zoom In">+</button>
+        <button class="zoom-btn" id="btn-zoom-out" type="button" aria-label="Zoom Out">−</button>
+        <button class="zoom-btn" id="btn-zoom-center" type="button" aria-label="Center on HQ">⌖</button>
+      </div>
+    </main>
+
+    <!-- Bottom Context Dock -->
+    <footer class="dock" id="dock">
+      <div class="dock-header">
+        <div class="selection-info">
+          <span class="sel-icon" id="sel-icon">🌲</span>
+          <div class="sel-text">
+            <div class="sel-title-row">
+              <span class="sel-title" id="sel-title">Old-Growth Spruce</span>
+              <span class="sel-tag" id="sel-tag">DEF +40%</span>
+            </div>
+            <div class="sel-sub" id="sel-sub">Tap a unit or cove to act • Drag to pan</div>
+          </div>
+        </div>
+        <button class="end-turn-btn" id="btn-end-turn" type="button">End Turn →</button>
+      </div>
+      <div class="dock-actions" id="dock-actions"></div>
+    </footer>
+  </div>
+
+  <!-- Setup Modal -->
+  <div class="modal-backdrop" id="modal-setup">
+    <div class="modal modal-wide">
+      <div class="setup-banner">
+        <div class="setup-kicker">SITKA SOUND • ALASKA FRONTIER 4X</div>
+        <h1>OUTLAW CABIN</h1>
+        <p>Kruzof Island &amp; Kupreanof Island — Divided by the Tidal Mud Flats</p>
+      </div>
+
+      <div class="setup-section">
+        <label class="section-label">1. Choose Your Tribe</label>
+        <div class="tribe-grid" id="setup-tribes"></div>
+      </div>
+
+      <div class="setup-row">
+        <div class="setup-section">
+          <label class="section-label">2. Map</label>
+          <div class="choice-group" id="setup-maps"></div>
+        </div>
+        <div class="setup-section">
+          <label class="section-label">3. Mode</label>
+          <div class="choice-group" id="setup-modes"></div>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="btn-start-match" type="button">Launch Expedition →</button>
+    </div>
+  </div>
+
+  <!-- Tech Tree Modal -->
+  <div class="modal-backdrop hidden" id="modal-tech">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2>Frontier Tech &amp; Adaptations</h2>
+        <button class="close-btn" id="btn-close-tech" type="button">✕</button>
+      </div>
+      <p class="modal-desc" id="tech-subtitle">Spend Supplies (★) to unlock new units, terrain traversal, and harvesting.</p>
+      <div class="tech-grid" id="tech-grid"></div>
+    </div>
+  </div>
+
+  <!-- Standings / Scores Modal -->
+  <div class="modal-backdrop hidden" id="modal-scores">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Sitka Sound Standings</h2>
+        <button class="close-btn" id="btn-close-scores" type="button">✕</button>
+      </div>
+      <div id="scores-list" class="scores-list"></div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Modal -->
+  <div class="modal-backdrop hidden" id="modal-gameover">
+    <div class="modal">
+      <div class="gameover-icon" id="gameover-icon">🏆</div>
+      <h2 id="gameover-title">Victory!</h2>
+      <p id="gameover-desc" class="modal-desc"></p>
+      <div id="gameover-scores" class="scores-list"></div>
+      <button class="primary-btn" id="btn-play-again" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Outlaw Cabin v1.2 — Sitka Cove Tactical Strategy</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Rye&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #081820;
+      color: #eef6f2;
+      user-select: none;
+    }
+    .font-sticker {
+      font-family: 'Rye', Georgia, serif;
+      letter-spacing: 0.04em;
+    }
+    .bumper-sticker {
+      background: linear-gradient(135deg, #f7eed9 0%, #e6d5ae 100%);
+      color: #13261e;
+      border: 3px solid #13261e;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), inset 0 0 0 2px #b5452a;
+      transform: rotate(-1deg);
+    }
+    .hud-glass {
+      background: rgba(8, 22, 29, 0.94);
+      border-bottom: 1px solid rgba(148, 206, 190, 0.18);
+      backdrop-filter: blur(8px);
+    }
+    .dock-glass {
+      background: rgba(8, 22, 29, 0.96);
+      border-top: 1px solid rgba(148, 206, 190, 0.22);
+      backdrop-filter: blur(10px);
+    }
+    .pill-btn {
+      transition: transform 0.1s ease, opacity 0.15s ease, background-color 0.15s ease;
+    }
+    .pill-btn:active:not(:disabled) { transform: scale(0.96); }
+    .pill-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-full overflow-hidden">
+  <!-- Spacious 2-Row Mobile-First Top HUD -->
+  <header class="hud-glass shrink-0 px-3 pt-2 pb-2 flex flex-col gap-2 z-20">
+    <!-- Row 1: Brand, Turn/Weather, Controls -->
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="bg-[#f4e7c8] text-[#12261e] border-2 border-[#b5452a] rounded px-2 py-0.5 shrink-0">
+          <span class="font-sticker text-xs sm:text-sm leading-none block">OUTLAW CABIN <span class="font-sans text-[10px] font-black text-[#94301d]">v1.2</span></span>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-sky-100 bg-sky-950/85 border border-sky-700/45 rounded-lg px-2.5 py-1 shrink-0">
+          <span id="hud-turn">Turn 1/20</span>
+          <span id="hud-weather-icon">🌧️</span>
+          <span id="hud-weather-name" class="hidden sm:inline text-xs text-sky-200">Sitka Rain</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div id="hud-allies-badge" class="hidden items-center gap-1 px-2 py-1 rounded-lg bg-teal-950/90 border border-teal-500/50 text-xs font-extrabold text-teal-200">
+          <span>🤝</span><span id="hud-allies">0</span>
+        </div>
+        <button id="btn-sound" type="button" aria-label="Toggle Sound" class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-700/70 flex items-center justify-center text-sm hover:bg-slate-800">
+          <span id="sound-icon">🔊</span>
+        </button>
+        <button id="btn-guide" type="button" aria-label="Guide" class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-700/70 flex items-center justify-center text-sm font-extrabold text-amber-200 hover:bg-slate-800">
+          ?
+        </button>
+        <button id="btn-reset" type="button" aria-label="Restart" class="w-9 h-9 rounded-xl bg-rose-950/85 border border-rose-700/60 flex items-center justify-center text-sm text-rose-200 hover:bg-rose-900">
+          ↻
+        </button>
+      </div>
+    </div>
+
+    <!-- Row 2: Large, Easy-to-Read Status Cards -->
+    <div class="grid grid-cols-4 gap-1.5 sm:gap-2">
+      <div class="bg-amber-950/75 border border-amber-600/45 rounded-xl px-2 py-1.5 flex flex-col items-center justify-center leading-tight">
+        <span class="text-[10px] sm:text-xs font-semibold text-amber-200/80 uppercase tracking-wide">Lumber</span>
+        <span class="text-sm sm:text-base font-black text-amber-100 mt-0.5">🪵 <span id="hud-lumber">6</span></span>
+      </div>
+      <div class="bg-emerald-950/75 border border-emerald-500/45 rounded-xl px-2 py-1.5 flex flex-col items-center justify-center leading-tight">
+        <span class="text-[10px] sm:text-xs font-semibold text-emerald-200/80 uppercase tracking-wide">Cabin</span>
+        <span class="text-sm sm:text-base font-black text-emerald-100 mt-0.5">🏡 <span id="hud-cabin">Lv 0/3</span></span>
+      </div>
+      <div class="bg-teal-950/75 border border-teal-500/45 rounded-xl px-2 py-1.5 flex flex-col items-center justify-center leading-tight">
+        <span class="text-[10px] sm:text-xs font-semibold text-teal-200/80 uppercase tracking-wide">Joy • Trips</span>
+        <span class="text-sm sm:text-base font-black text-teal-100 mt-0.5">❤️ <span id="hud-joy">20</span> <span class="text-xs text-teal-300 font-bold" id="hud-trips">(0/3)</span></span>
+      </div>
+      <div class="bg-rose-950/75 border border-rose-500/45 rounded-xl px-2 py-1.5 flex flex-col items-center justify-center leading-tight">
+        <span class="text-[10px] sm:text-xs font-semibold text-rose-200/80 uppercase tracking-wide">Fed Heat</span>
+        <span class="text-sm sm:text-base font-black text-rose-100 mt-0.5">🚨 <span id="hud-heat">10%</span></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Full-Bleed Zoomable & Pannable 9x9 Polytopia Cove Canvas -->
+  <main id="stage-wrap" class="relative flex-1 w-full min-h-0 overflow-hidden bg-[#0a212b]">
+    <canvas id="iso-canvas"></canvas>
+
+    <!-- Floating Zoom Controls (Bottom-Right of Map) -->
+    <div class="absolute right-2.5 bottom-2.5 flex flex-col gap-1.5 z-10">
+      <button id="btn-zoom-in" type="button" aria-label="Zoom In" class="pill-btn w-10 h-10 rounded-xl bg-slate-950/85 hover:bg-slate-900 border border-emerald-500/40 text-white text-xl font-black shadow-lg flex items-center justify-center">+</button>
+      <button id="btn-zoom-out" type="button" aria-label="Zoom Out" class="pill-btn w-10 h-10 rounded-xl bg-slate-950/85 hover:bg-slate-900 border border-emerald-500/40 text-white text-xl font-black shadow-lg flex items-center justify-center">−</button>
+      <button id="btn-zoom-reset" type="button" aria-label="Center Map" class="pill-btn w-10 h-10 rounded-xl bg-slate-950/85 hover:bg-slate-900 border border-amber-400/40 text-amber-200 text-base font-bold shadow-lg flex items-center justify-center">⌖</button>
+    </div>
+
+    <!-- Floating Story Toast -->
+    <div id="story-toast" class="pointer-events-none opacity-0 transition-opacity duration-300 absolute top-2.5 left-1/2 -translate-x-1/2 max-w-[92%] px-4 py-2 rounded-full bg-slate-950/92 border border-amber-400/60 text-xs sm:text-sm font-bold text-amber-100 shadow-xl text-center">
+      Tap a spruce tile to build your Outlaw Cabin!
+    </div>
+  </main>
+
+  <!-- Roomy, Thumb-Friendly Bottom Context Dock -->
+  <footer class="dock-glass shrink-0 px-3 pt-2.5 pb-3 z-20 flex flex-col gap-2">
+    <!-- Selected Tile Header + End Turn -->
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="tile-icon" class="text-lg leading-none shrink-0">🌲</span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span id="tile-title" class="text-sm sm:text-base font-extrabold text-white truncate">Old-Growth Spruce</span>
+            <span id="tile-tag" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-900 text-emerald-200 shrink-0">COVER</span>
+          </div>
+          <div id="tile-subtitle" class="text-xs text-emerald-200/75 truncate">Drag to pan • Pinch or +/− to zoom</div>
+        </div>
+      </div>
+
+      <!-- Large End Turn Button -->
+      <button id="btn-end-turn" type="button" class="pill-btn shrink-0 px-4 py-2 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-extrabold text-xs sm:text-sm shadow-lg border border-amber-300/70 flex items-center gap-2 min-h-[44px]">
+        <span>End Turn</span>
+        <span id="ap-pips" class="text-xs tracking-widest text-amber-100 bg-black/25 px-1.5 py-0.5 rounded-md">●●</span>
+      </button>
+    </div>
+
+    <!-- Big Tap-Friendly Action Buttons Grid -->
+    <div id="tile-actions" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      <!-- Populated dynamically -->
+    </div>
+  </footer>
+
+  <!-- Start Modal -->
+  <div id="modal-start" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#0d1f26] border border-amber-400/45 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
+      <div class="bumper-sticker rounded px-4 py-2.5 mx-auto mb-4">
+        <div class="flex justify-between text-[9px] font-extrabold uppercase tracking-widest text-[#94301d]">
+          <span>★ SITKA, AK ★</span>
+          <span>v1.2 TACTICAL</span>
+        </div>
+        <div class="font-sticker text-2xl text-[#13261e] leading-tight">OUTLAW CABIN</div>
+        <div class="text-[10px] font-bold text-[#284537]">9×9 COVE • SHORE BEARS • RANGER MEETINGS</div>
+      </div>
+
+      <p class="text-xs sm:text-sm text-emerald-100/90 leading-relaxed mb-3.5">
+        Explore a wider Baranof Island cove! Pinch or tap <strong>+/−</strong> to zoom in on your cabin, cheering family, shore brown bears, and rangers landing on the beach.
+      </p>
+
+      <div class="grid grid-cols-3 gap-2 text-[11px] text-left mb-4">
+        <div class="bg-emerald-950/90 border border-emerald-700/40 rounded-xl p-2.5">
+          <div class="font-bold text-amber-300">🌲 Build</div>
+          <p class="text-emerald-100/80 mt-0.5">Reach Cabin Lv 3, 3 Family Trips &amp; 75 Joy in 20 turns.</p>
+        </div>
+        <div class="bg-emerald-950/90 border border-amber-700/40 rounded-xl p-2.5">
+          <div class="font-bold text-orange-300">🐻 Bears</div>
+          <p class="text-emerald-100/80 mt-0.5">Bears roam the shore—protect camp or lure them to block feds.</p>
+        </div>
+        <div class="bg-emerald-950/90 border border-rose-700/40 rounded-xl p-2.5">
+          <div class="font-bold text-rose-300">🤠 Rangers</div>
+          <p class="text-emerald-100/80 mt-0.5">The father walks down to meet landing agents—friend or foe!</p>
+        </div>
+      </div>
+
+      <button id="btn-start" type="button" class="pill-btn w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-sm shadow-lg cursor-pointer">
+        Launch into Sitka Cove →
+      </button>
+    </div>
+  </div>
+
+  <!-- Ranger / Story Encounter Modal -->
+  <div id="modal-event" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#0d1f26] border border-amber-400/50 rounded-2xl max-w-sm w-full p-4 shadow-2xl">
+      <div class="flex items-center gap-3 mb-2.5">
+        <div id="ev-icon" class="w-12 h-12 rounded-xl bg-slate-900 border border-emerald-600/40 flex items-center justify-center text-2xl shrink-0">🤠</div>
+        <div class="min-w-0">
+          <div id="ev-badge" class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Shoreline Meeting</div>
+          <h2 id="ev-title" class="text-base font-extrabold text-white leading-tight">Ranger Arrived</h2>
+        </div>
+      </div>
+      <p id="ev-text" class="text-xs sm:text-sm text-emerald-100/90 leading-relaxed bg-slate-950/65 p-3 rounded-xl border border-emerald-800/45 mb-3.5"></p>
+      <div id="ev-choices" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- Guide Modal -->
+  <div id="modal-guide" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#0d1f26] border border-emerald-500/45 rounded-2xl max-w-sm w-full p-4 shadow-2xl">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="text-sm font-extrabold text-amber-300">Outlaw Cabin v1.2 — Field Guide</h2>
+        <button id="btn-close-guide" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-900 text-xs font-bold text-white">Close</button>
+      </div>
+      <div class="space-y-2 text-xs text-emerald-100/90 leading-relaxed max-h-[65dvh] overflow-y-auto pr-1">
+        <p><strong class="text-white">Zoom &amp; Pan:</strong> Drag with one finger to pan across the 9×9 Baranof cove. Pinch with two fingers (or use <strong>+ / − / ⌖</strong>) to zoom right in on your cabin, family, and shoreline!</p>
+        <p><strong class="text-white">Goal (20 Turns):</strong> Upgrade your Outlaw Cabin to <strong>Lv 3</strong>, host <strong>3 Family Trips</strong>, and reach <strong>75+ Joy</strong>.</p>
+        <p><strong class="text-white">Cheering Family:</strong> Every time Joy increases, your family comes out to cheer around the cabin with hearts and celebration.</p>
+        <p><strong class="text-white">Shoreline Meetings:</strong> When a ranger or federal agent lands on the beach, you'll see them step ashore while the father walks down from the cabin to meet them face-to-face!</p>
+        <p><strong class="text-white">Shore Bears:</strong> Coastal brown bears forage on the gravel beach and salmon creek. Build a Bear Fence near your smokehouse, watch them safely for Joy, or bait them to block federal patrols.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- End Game Modal -->
+  <div id="modal-end" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#0d1f26] border border-amber-400/50 rounded-2xl max-w-sm w-full p-5 text-center shadow-2xl">
+      <div id="end-icon" class="text-5xl mb-2">🏡</div>
+      <h2 id="end-title" class="text-lg font-extrabold text-emerald-300 mb-2">Season Complete</h2>
+      <p id="end-desc" class="text-xs sm:text-sm text-emerald-100/90 leading-relaxed mb-4"></p>
+      <div id="end-stats" class="grid grid-cols-3 gap-2 mb-4 text-xs"></div>
+      <button id="btn-again" type="button" class="pill-btn w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-sm shadow-lg cursor-pointer">
+        Play Again
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Web Audio SFX ---
+      let audioCtx = null;
+      let muted = false;
+      function ensureAudio() {
+        if (!audioCtx) {
+          const C = window.AudioContext || window.webkitAudioContext;
+          if (C) audioCtx = new C();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      }
+      function beep(freq, dur, type = 'triangle', vol = 0.07, delay = 0) {
+        if (muted) return;
+        ensureAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(vol, now + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+      const SFX = {
+        tap: () => beep(520, 0.05, 'sine', 0.05),
+        build: () => { beep(220, 0.08, 'triangle', 0.08, 0); beep(330, 0.1, 'triangle', 0.08, 0.07); },
+        chop: () => { beep(160, 0.07, 'square', 0.06, 0); beep(190, 0.08, 'triangle', 0.06, 0.07); },
+        cheer: () => { beep(392, 0.11, 'triangle', 0.08, 0); beep(523, 0.12, 'triangle', 0.08, 0.08); beep(659, 0.16, 'triangle', 0.08, 0.16); beep(784, 0.2, 'triangle', 0.08, 0.24); },
+        bear: () => { beep(115, 0.18, 'sawtooth', 0.07, 0); beep(92, 0.22, 'sawtooth', 0.06, 0.12); },
+        step: () => beep(280, 0.04, 'sine', 0.04),
+        alert: () => { beep(260, 0.14, 'sawtooth', 0.07, 0); beep(195, 0.2, 'sawtooth', 0.07, 0.14); },
+        fire: () => { beep(130, 0.3, 'sawtooth', 0.09, 0); beep(88, 0.35, 'square', 0.08, 0.1); },
+        win: () => [392, 494, 587, 784].forEach((f, i) => beep(f, 0.25, 'triangle', 0.08, i * 0.1))
+      };
+
+      // --- Constants ---
+      const GRID = 9; // Larger 9x9 Baranof Island Cove with 6 rows of land!
+      const WEATHERS = [
+        { id: 'rain', name: 'Sitka Rain', icon: '🌧️', heatMult: 0.6, joyMult: 0.9, planeRisk: false },
+        { id: 'mist', name: 'Fjord Mist', icon: '🌫️', heatMult: 0.85, joyMult: 1.0, planeRisk: false },
+        { id: 'sun', name: 'Bluebird Sun', icon: '☀️', heatMult: 1.35, joyMult: 1.4, planeRisk: true },
+        { id: 'gale', name: 'Sound Gale', icon: '💨', heatMult: 0.5, joyMult: 0.7, planeRisk: false }
+      ];
+
+      const AGENT_TEMPLATES = [
+        { id: 'halvorsen', name: 'Ranger Halvorsen', agency: 'USFS Sitka', type: 'good', icon: '🌲', hatColor: '#166534', coatColor: '#15803d', desc: 'Old-school local ranger who grew up fishing Baranof coves.' },
+        { id: 'maya', name: 'Biologist Maya', agency: 'USFWS Habitat', type: 'good', icon: '🦅', hatColor: '#0f766e', coatColor: '#0d9488', desc: 'Cares about clean salmon creeks and respectful families.' },
+        { id: 'vance', name: 'Inspector Vance', agency: 'USFS Permits', type: 'strict', icon: '📋', hatColor: '#b45309', coatColor: '#d97706', desc: 'By-the-book regional inspector writing trespass orders.' },
+        { id: 'kowalski', name: 'Agent Kowalski', agency: 'Fed Enforcement', type: 'burn', icon: '🔥', hatColor: '#991b1b', coatColor: '#dc2626', desc: 'Hardline enforcer arriving with a drip torch to burn outlaw cabins.' },
+        { id: 'griggs', name: 'Supv. Griggs', agency: 'USFS Burn Crew', type: 'burn', icon: '🔥', hatColor: '#7f1d1d', coatColor: '#b91c1c', desc: 'Zero-tolerance remediation chief burning Tongass trespass cabins.' }
+      ];
+
+      // --- Camera (Zoom & Pan) ---
+      const cam = {
+        zoom: 1.08,
+        minZoom: 0.75,
+        maxZoom: 2.5,
+        panX: 0,
+        panY: 0,
+        targetPanX: null,
+        targetPanY: null
+      };
+
+      let state = null;
+      let animId = null;
+      let toastTimeout = null;
+      let canvasW = 400;
+      let canvasH = 400;
+      let baseTileW = 64;
+      let baseTileH = 32;
+
+      // --- DOM ---
+      const els = {
+        stageWrap: document.getElementById('stage-wrap'),
+        canvas: document.getElementById('iso-canvas'),
+        hudTurn: document.getElementById('hud-turn'),
+        hudWeatherIcon: document.getElementById('hud-weather-icon'),
+        hudWeatherName: document.getElementById('hud-weather-name'),
+        hudLumber: document.getElementById('hud-lumber'),
+        hudCabin: document.getElementById('hud-cabin'),
+        hudJoy: document.getElementById('hud-joy'),
+        hudTrips: document.getElementById('hud-trips'),
+        hudHeat: document.getElementById('hud-heat'),
+        hudAlliesBadge: document.getElementById('hud-allies-badge'),
+        hudAllies: document.getElementById('hud-allies'),
+        storyToast: document.getElementById('story-toast'),
+        tileIcon: document.getElementById('tile-icon'),
+        tileTitle: document.getElementById('tile-title'),
+        tileTag: document.getElementById('tile-tag'),
+        tileSubtitle: document.getElementById('tile-subtitle'),
+        tileActions: document.getElementById('tile-actions'),
+        btnEndTurn: document.getElementById('btn-end-turn'),
+        apPips: document.getElementById('ap-pips'),
+        btnZoomIn: document.getElementById('btn-zoom-in'),
+        btnZoomOut: document.getElementById('btn-zoom-out'),
+        btnZoomReset: document.getElementById('btn-zoom-reset'),
+        btnSound: document.getElementById('btn-sound'),
+        soundIcon: document.getElementById('sound-icon'),
+        btnGuide: document.getElementById('btn-guide'),
+        btnCloseGuide: document.getElementById('btn-close-guide'),
+        btnReset: document.getElementById('btn-reset'),
+        btnStart: document.getElementById('btn-start'),
+        btnAgain: document.getElementById('btn-again'),
+        modalStart: document.getElementById('modal-start'),
+        modalEvent: document.getElementById('modal-event'),
+        modalGuide: document.getElementById('modal-guide'),
+        modalEnd: document.getElementById('modal-end'),
+        evIcon: document.getElementById('ev-icon'),
+        evBadge: document.getElementById('ev-badge'),
+        evTitle: document.getElementById('ev-title'),
+        evText: document.getElementById('ev-text'),
+        evChoices: document.getElementById('ev-choices'),
+        endIcon: document.getElementById('end-icon'),
+        endTitle: document.getElementById('end-title'),
+        endDesc: document.getElementById('end-desc'),
+        endStats: document.getElementById('end-stats')
+      };
+
+      const ctx = els.canvas.getContext('2d');
+
+      function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+      function randPick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+      function showToast(msg) {
+        els.storyToast.textContent = msg;
+        els.storyToast.classList.remove('opacity-0');
+        els.storyToast.classList.add('opacity-100');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          els.storyToast.classList.remove('opacity-100');
+          els.storyToast.classList.add('opacity-0');
+        }, 3000);
+      }
+
+      function addFloatText(r, c, text, color = '#fde68a') {
+        state.floatTexts.push({ r, c, text, color, life: 1.4 });
+      }
+
+      // --- 9x9 Baranof Cove Map (6 rows of land + 1 wide gravel shore + 2 water rows!) ---
+      function buildCoveMap() {
+        const grid = [];
+        for (let r = 0; r < GRID; r++) {
+          const row = [];
+          for (let c = 0; c < GRID; c++) {
+            let terrain = 'spruce';
+            if (r >= 7) {
+              terrain = 'water';
+            } else if (r === 6) {
+              terrain = (c === 4) ? 'creek' : 'shore';
+            } else if (
+              (c === 4 && r >= 2 && r <= 5) ||
+              (c === 5 && r === 1) ||
+              (c === 3 && r === 3)
+            ) {
+              terrain = 'creek';
+            } else if (
+              (r === 2 && c === 1) || (r === 3 && c === 2) ||
+              (r === 2 && c === 7) || (r === 4 && c === 6) ||
+              (r === 5 && c === 1)
+            ) {
+              terrain = 'muskeg';
+            } else {
+              terrain = 'spruce';
+            }
+            row.push({
+              r, c,
+              terrain,
+              structure: null,
+              level: 0,
+              camo: false,
+              burning: 0
+            });
+          }
+          grid.push(row);
+        }
+        return grid;
+      }
+
+      function createNewState() {
+        const grid = buildCoveMap();
+        return {
+          turn: 1,
+          maxTurns: 20,
+          ap: 2,
+          maxAp: 2,
+          lumber: 6,
+          joy: 20,
+          trips: 0,
+          heat: 10,
+          allies: 0,
+          weather: WEATHERS[0],
+          grid,
+          selected: { r: 2, c: 3 }, // Prime spruce site near creek!
+          cabinPos: null,
+          // 3 Coastal Brown Bears roaming the wide shore & creek!
+          bears: [
+            { id: 1, name: 'Big Sow & Cubs', r: 6, c: 1, baited: false },
+            { id: 2, name: 'Creek Boar', r: 5, c: 4, baited: false },
+            { id: 3, name: 'Tideflat Bear', r: 6, c: 7, baited: false }
+          ],
+          patrols: [], // Boats on Sitka Sound (rows 7..8)
+          // Visible People Actors!
+          father: { r: 3, c: 3, targetR: 3, targetC: 3, visible: true, walking: false, meeting: false },
+          shoreRanger: null, // { r, c, template, patrol } visible person on shore during meeting!
+          cheerEffect: null, // { r, c, timer } cheering family animation!
+          planeAnim: null,
+          floatTexts: [],
+          eventOpen: false,
+          meetingPending: false,
+          gameOver: false
+        };
+      }
+
+      function getTile(r, c) {
+        if (r < 0 || r >= GRID || c < 0 || c >= GRID) return null;
+        return state.grid[r][c];
+      }
+      function getBearAt(r, c) {
+        return state.bears.find(b => b.r === r && b.c === c) || null;
+      }
+      function getPatrolAt(r, c) {
+        return state.patrols.find(p => p.r === r && p.c === c) || null;
+      }
+      function hasAdjacentFence(r, c) {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const t = getTile(r + dr, c + dc);
+            if (t && t.structure === 'fence') return true;
+          }
+        }
+        return false;
+      }
+      function countAdjacentSpruce(r, c) {
+        let count = 0;
+        [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dr, dc]) => {
+          const t = getTile(r + dr, c + dc);
+          if (t && t.terrain === 'spruce') count++;
+        });
+        return count;
+      }
+      function getCabinTile() {
+        return state.cabinPos ? getTile(state.cabinPos.r, state.cabinPos.c) : null;
+      }
+
+      // --- Family Cheering Trigger (Requirement #5!) ---
+      function triggerFamilyJoy(delta, r, c, label) {
+        state.joy = clamp(state.joy + delta, 0, 100);
+        if (delta > 0) {
+          const anchor = state.cabinPos || { r, c };
+          state.cheerEffect = { r: anchor.r, c: anchor.c, timer: 3.2 };
+          SFX.cheer();
+          addFloatText(anchor.r, anchor.c, label || `+${delta} ❤️`, '#6ee7b7');
+        }
+      }
+
+      // --- Camera & Isometric Math ---
+      function computeBaseMetrics() {
+        const rect = els.stageWrap.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvasW = Math.max(280, Math.floor(rect.width));
+        canvasH = Math.max(220, Math.floor(rect.height));
+        els.canvas.width = canvasW * dpr;
+        els.canvas.height = canvasH * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const maxTWByW = (canvasW * 0.92) / GRID;
+        const maxTWByH = ((canvasH * 0.78) / GRID) * 2;
+        baseTileW = Math.max(38, Math.min(maxTWByW, maxTWByH, 92));
+        baseTileH = baseTileW * 0.5;
+      }
+
+      function getCurrentTileSize() {
+        return { tw: baseTileW * cam.zoom, th: baseTileH * cam.zoom };
+      }
+
+      function getOrigin() {
+        const { th } = getCurrentTileSize();
+        return {
+          ox: canvasW * 0.5 + cam.panX,
+          oy: (canvasH - GRID * th) * 0.5 + 10 + cam.panY
+        };
+      }
+
+      function gridToScreen(r, c) {
+        const { tw, th } = getCurrentTileSize();
+        const { ox, oy } = getOrigin();
+        return {
+          x: ox + (c - r) * (tw * 0.5),
+          y: oy + (c + r) * (th * 0.5)
+        };
+      }
+
+      function screenToGrid(px, py) {
+        const { tw, th } = getCurrentTileSize();
+        const { ox, oy } = getOrigin();
+        const dx = px - ox;
+        const dy = py - oy;
+        const c = Math.floor((dx / (tw * 0.5) + dy / (th * 0.5)) * 0.5);
+        const r = Math.floor((dy / (th * 0.5) - dx / (tw * 0.5)) * 0.5);
+        if (r >= 0 && r < GRID && c >= 0 && c < GRID) return { r, c };
+        return null;
+      }
+
+      function focusCameraOn(r, c, desiredZoom = null) {
+        if (desiredZoom !== null) cam.zoom = clamp(desiredZoom, cam.minZoom, cam.maxZoom);
+        const { tw, th } = getCurrentTileSize();
+        const idealX = (c - r) * (tw * 0.5);
+        const idealY = (c + r) * (th * 0.5) - (GRID * th) * 0.5;
+        cam.targetPanX = clamp(-idealX, -canvasW * 0.85, canvasW * 0.85);
+        cam.targetPanY = clamp(-idealY, -canvasH * 0.85, canvasH * 0.85);
+      }
+
+      function adjustZoom(factor) {
+        cam.zoom = clamp(cam.zoom * factor, cam.minZoom, cam.maxZoom);
+        cam.targetPanX = null;
+        cam.targetPanY = null;
+        SFX.tap();
+      }
+
+      // --- Rendering Helpers ---
+      function drawIsoTile(r, c, tile, t) {
+        const { tw, th } = getCurrentTileSize();
+        const { x, y } = gridToScreen(r, c);
+        const hw = tw * 0.5;
+        const hh = th * 0.5;
+
+        const isWater = tile.terrain === 'water';
+        const elev = (isWater ? 0 : (tile.terrain === 'shore' ? 5 : (tile.terrain === 'creek' ? 6 : 11))) * cam.zoom;
+        const bob = isWater ? Math.sin(t * 2.2 + r * 0.8 + c * 0.5) * 1.3 * cam.zoom : 0;
+        const ty = y - elev + bob;
+
+        const palettes = {
+          spruce: { top: '#24583c', left: '#173a27', right: '#1d4730' },
+          stump:  { top: '#4d6b3c', left: '#344828', right: '#3e5730' },
+          muskeg: { top: '#5d6b38', left: '#3e4725', right: '#4c572e' },
+          creek:  { top: '#2c7e8f', left: '#1b535f', right: '#236877' },
+          shore:  { top: '#8c836c', left: '#5e5848', right: '#706855' },
+          water:  { top: '#135773', left: '#0c394d', right: '#0f475f' }
+        };
+        const pal = palettes[tile.terrain] || palettes.spruce;
+        const depth = (isWater ? 8 : 13) * cam.zoom;
+
+        // Top Diamond
+        ctx.beginPath();
+        ctx.moveTo(x, ty);
+        ctx.lineTo(x + hw, ty + hh);
+        ctx.lineTo(x, ty + th);
+        ctx.lineTo(x - hw, ty + hh);
+        ctx.closePath();
+        ctx.fillStyle = pal.top;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Left Bevel
+        ctx.beginPath();
+        ctx.moveTo(x - hw, ty + hh);
+        ctx.lineTo(x, ty + th);
+        ctx.lineTo(x, ty + th + depth);
+        ctx.lineTo(x - hw, ty + hh + depth);
+        ctx.closePath();
+        ctx.fillStyle = pal.left;
+        ctx.fill();
+
+        // Right Bevel
+        ctx.beginPath();
+        ctx.moveTo(x + hw, ty + hh);
+        ctx.lineTo(x, ty + th);
+        ctx.lineTo(x, ty + th + depth);
+        ctx.lineTo(x + hw, ty + hh + depth);
+        ctx.closePath();
+        ctx.fillStyle = pal.right;
+        ctx.fill();
+
+        // Selection Highlight
+        if (state.selected && state.selected.r === r && state.selected.c === c) {
+          ctx.beginPath();
+          ctx.moveTo(x, ty + 1);
+          ctx.lineTo(x + hw - 1, ty + hh);
+          ctx.lineTo(x, ty + th - 1);
+          ctx.lineTo(x - hw + 1, ty + hh);
+          ctx.closePath();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.17)';
+          ctx.fill();
+        }
+
+        const cx = x;
+        const cy = ty + hh;
+        const s = tw / 66;
+
+        // Terrain Details
+        if (tile.terrain === 'spruce' && !tile.structure) {
+          drawLowPolySpruce(cx - 8 * s, cy - 2 * s, 0.85 * s);
+          drawLowPolySpruce(cx + 8 * s, cy + 2 * s, 0.78 * s);
+          drawLowPolySpruce(cx, cy - 6 * s, 0.95 * s);
+        } else if (tile.terrain === 'spruce' && tile.structure) {
+          drawLowPolySpruce(cx - 14 * s, cy - 4 * s, 0.68 * s);
+          drawLowPolySpruce(cx + 14 * s, cy - 2 * s, 0.68 * s);
+        } else if (tile.terrain === 'muskeg' && !tile.structure) {
+          ctx.fillStyle = '#f59e0b';
+          [[-8, 0], [6, -3], [2, 5], [-4, 6]].forEach(([dx, dy]) => {
+            ctx.beginPath();
+            ctx.arc(cx + dx * s, cy + dy * s, 2.3 * s, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else if (tile.terrain === 'water' && r === 7 && c === 3) {
+          drawSkiff(cx, cy + Math.sin(t * 3) * 1.5, s, '#e2e8f0', '#b5452a');
+        }
+
+        // Structures
+        if (tile.structure === 'cabin') {
+          drawIsoCabin(cx, cy, tile.level, tile.camo, tile.burning > 0, s, t);
+        } else if (tile.structure === 'smokehouse') {
+          drawSmokehouse(cx, cy, s, t);
+        } else if (tile.structure === 'fence') {
+          drawBearFence(cx, cy, s);
+        }
+
+        // Bears
+        const bear = getBearAt(r, c);
+        if (bear) drawIsoBear(cx, cy, bear, s, t);
+
+        // Patrol Boats
+        const patrol = getPatrolAt(r, c);
+        if (patrol) drawPatrolBoat(cx, cy, patrol, s, t);
+
+        // Shore Ranger Person (Requirement #6!)
+        if (state.shoreRanger && Math.round(state.shoreRanger.r) === r && Math.round(state.shoreRanger.c) === c) {
+          drawRangerPerson(cx + 8 * s, cy, state.shoreRanger.template, s, t);
+        }
+
+        // Cheering Family People (Requirement #5!)
+        if (state.cheerEffect && state.cheerEffect.r === r && state.cheerEffect.c === c) {
+          drawCheeringFamily(cx, cy + 6 * s, s, t);
+        }
+      }
+
+      function drawLowPolySpruce(x, y, s) {
+        ctx.fillStyle = '#4a3121';
+        ctx.fillRect(x - 1.5 * s, y - 3 * s, 3 * s, 6 * s);
+        ctx.fillStyle = '#0f3624';
+        ctx.beginPath();
+        ctx.moveTo(x, y - 22 * s);
+        ctx.lineTo(x - 8 * s, y - 4 * s);
+        ctx.lineTo(x + 8 * s, y - 4 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#195439';
+        ctx.beginPath();
+        ctx.moveTo(x, y - 22 * s);
+        ctx.lineTo(x, y - 4 * s);
+        ctx.lineTo(x + 8 * s, y - 4 * s);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawSkiff(x, y, s, hullCol, stripeCol) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = hullCol;
+        ctx.beginPath();
+        ctx.moveTo(-12 * s, 0);
+        ctx.lineTo(12 * s, 0);
+        ctx.lineTo(8 * s, 5 * s);
+        ctx.lineTo(-9 * s, 5 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = stripeCol;
+        ctx.fillRect(-9 * s, 0, 18 * s, 2 * s);
+        ctx.restore();
+      }
+
+      function drawIsoCabin(x, y, level, camo, burning, s, t) {
+        ctx.save();
+        ctx.translate(x, y);
+        if (level === 1) {
+          ctx.fillStyle = '#9c6635';
+          ctx.fillRect(-13 * s, -3 * s, 26 * s, 8 * s);
+          ctx.fillStyle = '#2b7a5e';
+          ctx.fillRect(-10 * s, -7 * s, 16 * s, 6 * s);
+        } else {
+          const h = level === 3 ? 16 * s : 12 * s;
+          ctx.fillStyle = '#8b5128';
+          ctx.fillRect(-13 * s, -h + 4 * s, 26 * s, h);
+          ctx.fillStyle = '#ffd56b';
+          ctx.fillRect(-8 * s, -h + 8 * s, 6 * s, 5 * s);
+          ctx.fillRect(3 * s, -h + 8 * s, 6 * s, 5 * s);
+          ctx.fillStyle = camo ? '#2b663f' : (level === 3 ? '#3a6659' : '#5e736b');
+          ctx.beginPath();
+          ctx.moveTo(-17 * s, -h + 5 * s);
+          ctx.lineTo(0, -h - 9 * s);
+          ctx.lineTo(17 * s, -h + 5 * s);
+          ctx.closePath();
+          ctx.fill();
+          if (level === 3) {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(6 * s, -h - 7 * s, 3.5 * s, 8 * s);
+            const rise = (t * 14) % 18;
+            ctx.fillStyle = `rgba(235,245,240,${0.6 - rise / 32})`;
+            ctx.beginPath();
+            ctx.arc(8 * s + rise * 0.2, -h - 9 * s - rise, 2.5 * s, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(13 * s, -15 * s, 7 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = `800 ${Math.max(8, Math.round(9 * s))}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`L${level}`, 13 * s, -15 * s);
+
+        if (burning) {
+          for (let i = 0; i < 5; i++) {
+            const fx = (-8 + i * 4) * s;
+            const fh = (10 + Math.sin(t * 18 + i) * 5) * s;
+            ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#facc15';
+            ctx.beginPath();
+            ctx.moveTo(fx - 3 * s, 2 * s);
+            ctx.lineTo(fx, -fh);
+            ctx.lineTo(fx + 3 * s, 2 * s);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawSmokehouse(x, y, s, t) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = '#6e472b';
+        ctx.fillRect(-8 * s, -10 * s, 16 * s, 12 * s);
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.moveTo(-10 * s, -10 * s);
+        ctx.lineTo(0, -17 * s);
+        ctx.lineTo(10 * s, -10 * s);
+        ctx.closePath();
+        ctx.fill();
+        const rise = (t * 12) % 14;
+        ctx.fillStyle = `rgba(220,235,235,${0.55 - rise / 26})`;
+        ctx.beginPath();
+        ctx.arc(0, -18 * s - rise, 2.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawBearFence(x, y, s) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-11 * s, -6 * s, 22 * s, 11 * s);
+        ctx.fillStyle = '#fef08a';
+        ctx.font = `bold ${Math.max(9, Math.round(10 * s))}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('⚡', 0, 2 * s);
+        ctx.restore();
+      }
+
+      function drawIsoBear(x, y, bear, s, t) {
+        ctx.save();
+        const hop = Math.abs(Math.sin(t * 2.5 + bear.id)) * 1.8 * s;
+        ctx.translate(x, y - hop);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath();
+        ctx.ellipse(0, 5 * s, 11 * s, 4.5 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#6b4226';
+        ctx.beginPath();
+        ctx.ellipse(0, -2 * s, 10 * s, 7 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#7c4d2b';
+        ctx.beginPath();
+        ctx.arc(8 * s, -6 * s, 5 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(6 * s, -10.5 * s, 2 * s, 0, Math.PI * 2);
+        ctx.arc(10 * s, -10 * s, 2 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#a8744a';
+        ctx.beginPath();
+        ctx.arc(11.5 * s, -5 * s, 2.3 * s, 0, Math.PI * 2);
+        ctx.fill();
+        if (bear.id === 1) {
+          ctx.fillStyle = '#7c4d2b';
+          ctx.beginPath();
+          ctx.arc(-9 * s, 2 * s, 4 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawPatrolBoat(x, y, patrol, s, t) {
+        ctx.save();
+        const bob = Math.sin(t * 4 + patrol.id) * 2 * s;
+        ctx.translate(x, y + bob);
+        const col = patrol.template.type === 'burn' ? '#b91c1c'
+          : patrol.template.type === 'good' ? '#0d9488' : '#d97706';
+        drawSkiff(0, -2 * s, s * 1.15, col, '#f8fafc');
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, -14 * s, 8.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.font = `${Math.max(9, Math.round(11 * s))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(patrol.template.icon, 0, -13.5 * s);
+        ctx.restore();
+      }
+
+      // --- Visible Person: Father of the Family (Requirement #6) ---
+      function drawFatherPerson(s, t) {
+        if (!state.father.visible) return;
+        const { x, y } = gridToScreen(state.father.r, state.father.c);
+        const tile = getTile(Math.round(state.father.r), Math.round(state.father.c));
+        const elev = (tile && tile.terrain === 'shore' ? 5 : 11) * cam.zoom;
+        const { th } = getCurrentTileSize();
+        const walkBounce = state.father.walking ? Math.abs(Math.sin(t * 14)) * 4 * s : Math.sin(t * 2.5) * 0.8 * s;
+        const px = x - (state.father.meeting ? 8 * s : 0);
+        const py = y - elev + th * 0.5 - walkBounce;
+
+        ctx.save();
+        ctx.translate(px, py);
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(0, 4 * s, 6 * s, 2.5 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Boots / Pants
+        ctx.fillStyle = '#1e3a5f';
+        ctx.fillRect(-3.5 * s, -2 * s, 7 * s, 6 * s);
+        // Red Sitka Flannel Jacket
+        ctx.fillStyle = '#c2410c';
+        ctx.fillRect(-4.5 * s, -10 * s, 9 * s, 8.5 * s);
+        // Head + Beard
+        ctx.fillStyle = '#fed7aa';
+        ctx.beginPath();
+        ctx.arc(0, -13.5 * s, 3.8 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(-2.8 * s, -12 * s, 5.6 * s, 2.2 * s);
+        // Knit Beanie
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(0, -15.5 * s, 3.8 * s, Math.PI, 0);
+        ctx.fill();
+
+        // Meeting speech bubble when talking to Ranger!
+        if (state.father.meeting) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(8 * s, -23 * s, 6.5 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `bold ${Math.max(8, Math.round(9 * s))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('💬', 8 * s, -22.5 * s);
+        }
+        ctx.restore();
+      }
+
+      // --- Visible Person: Landing Ranger / Federal Agent (Requirement #6) ---
+      function drawRangerPerson(x, y, tpl, s, t) {
+        const bob = Math.sin(t * 3.5) * 1.2 * s;
+        ctx.save();
+        ctx.translate(x, y - bob);
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(0, 4 * s, 6.5 * s, 2.6 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Uniform trousers
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-3.5 * s, -2 * s, 7 * s, 6 * s);
+        // Uniform coat
+        ctx.fillStyle = tpl.coatColor;
+        ctx.fillRect(-4.5 * s, -10.5 * s, 9 * s, 9 * s);
+        // Gold badge
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(2 * s, -7 * s, 1.3 * s, 0, Math.PI * 2);
+        ctx.fill();
+        // Head
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(0, -14 * s, 3.8 * s, 0, Math.PI * 2);
+        ctx.fill();
+        // Ranger campaign hat brim + crown
+        ctx.fillStyle = tpl.hatColor;
+        ctx.fillRect(-6.5 * s, -16.8 * s, 13 * s, 1.8 * s);
+        ctx.fillRect(-3.5 * s, -19.8 * s, 7 * s, 3.2 * s);
+
+        // Burn agent holds glowing drip torch!
+        if (tpl.type === 'burn') {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(5 * s, -10 * s, 3.5 * s, 6 * s);
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(6.8 * s, -12 * s, 2.6 * s + Math.sin(t * 16) * 0.8 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // --- Cheering Family People (Requirement #5!) ---
+      function drawCheeringFamily(x, y, s, t) {
+        const people = [
+          { dx: -15, coat: '#c2410c', scale: 1.0, phase: 0 },     // Father
+          { dx: -5,  coat: '#0ea5e9', scale: 0.95, phase: 1.1 },  // Mother
+          { dx: 6,   coat: '#eab308', scale: 0.72, phase: 2.2 },  // Kid 1
+          { dx: 15,  coat: '#ec4899', scale: 0.65, phase: 3.3 }   // Kid 2
+        ];
+        people.forEach(p => {
+          const jump = Math.abs(Math.sin(t * 9 + p.phase)) * 6.5 * s;
+          const px = x + p.dx * s;
+          const py = y - jump;
+          const ps = s * p.scale;
+
+          ctx.save();
+          ctx.translate(px, py);
+          // Body
+          ctx.fillStyle = p.coat;
+          ctx.fillRect(-3.5 * ps, -8 * ps, 7 * ps, 8 * ps);
+          // Raised cheering arms!
+          ctx.strokeStyle = p.coat;
+          ctx.lineWidth = 2.2 * ps;
+          ctx.beginPath();
+          ctx.moveTo(-3.5 * ps, -6 * ps);
+          ctx.lineTo(-7.5 * ps, -12.5 * ps);
+          ctx.moveTo(3.5 * ps, -6 * ps);
+          ctx.lineTo(7.5 * ps, -12.5 * ps);
+          ctx.stroke();
+          // Head
+          ctx.fillStyle = '#fed7aa';
+          ctx.beginPath();
+          ctx.arc(0, -11.5 * ps, 3.3 * ps, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Rising celebration hearts & sparkles!
+        for (let i = 0; i < 3; i++) {
+          const rise = ((t * 28 + i * 11) % 30) * s;
+          ctx.font = `${Math.max(10, Math.round(12 * s))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(i === 1 ? '🎉' : '❤️', x + (i - 1) * 14 * s, y - 18 * s - rise);
+        }
+      }
+
+      // --- Main Animation Loop ---
+      function render(ts) {
+        const t = ts * 0.001;
+        const dt = 0.016;
+
+        // Smooth camera pan lerp
+        if (cam.targetPanX !== null) {
+          cam.panX += (cam.targetPanX - cam.panX) * 0.12;
+          cam.panY += (cam.targetPanY - cam.panY) * 0.12;
+          if (Math.hypot(cam.targetPanX - cam.panX, cam.targetPanY - cam.panY) < 1.5) {
+            cam.targetPanX = null;
+            cam.targetPanY = null;
+          }
+        }
+
+        // Update Father walking animation toward Ranger!
+        if (state.father.walking) {
+          const dr = state.father.targetR - state.father.r;
+          const dc = state.father.targetC - state.father.c;
+          const dist = Math.hypot(dr, dc);
+          if (dist < 0.08) {
+            state.father.r = state.father.targetR;
+            state.father.c = state.father.targetC;
+            state.father.walking = false;
+            if (state.meetingPending && state.shoreRanger) {
+              state.meetingPending = false;
+              state.father.meeting = true;
+              setTimeout(() => {
+                if (state.shoreRanger && !state.gameOver) {
+                  openPatrolEvent(state.shoreRanger.patrol);
+                }
+              }, 500);
+            }
+          } else {
+            const speed = 3.2 * dt;
+            state.father.r += (dr / dist) * speed;
+            state.father.c += (dc / dist) * speed;
+          }
+        }
+
+        // Cheer timer
+        if (state.cheerEffect) {
+          state.cheerEffect.timer -= dt;
+          if (state.cheerEffect.timer <= 0) state.cheerEffect = null;
+        }
+
+        // Background Fjord Gradient
+        const bg = ctx.createLinearGradient(0, 0, 0, canvasH);
+        if (state.weather.id === 'sun') {
+          bg.addColorStop(0, '#13445c');
+          bg.addColorStop(1, '#08202c');
+        } else if (state.weather.id === 'gale') {
+          bg.addColorStop(0, '#0f1c24');
+          bg.addColorStop(1, '#071016');
+        } else {
+          bg.addColorStop(0, '#102d38');
+          bg.addColorStop(1, '#07171f');
+        }
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        // Draw 9x9 Isometric Grid
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            const tile = state.grid[r][c];
+            if (tile.burning > 0) tile.burning = Math.max(0, tile.burning - dt);
+            drawIsoTile(r, c, tile, t);
+          }
+        }
+
+        // Draw Father on top so his walking path is always crisp & visible!
+        const { tw } = getCurrentTileSize();
+        drawFatherPerson(tw / 66, t);
+
+        // Floatplane flyover
+        if (state.planeAnim) {
+          state.planeAnim.progress += dt * 0.65;
+          const p = state.planeAnim.progress;
+          const { oy } = getOrigin();
+          const { th } = getCurrentTileSize();
+          const px = -40 + p * (canvasW + 80);
+          const py = oy + state.planeAnim.row * th * 0.5;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(-16, -3, 30, 6);
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-4, -12, 8, 24);
+          ctx.restore();
+          if (p >= 1.15) state.planeAnim = null;
+        }
+
+        // Rain particles
+        if (state.weather.id === 'rain' || state.weather.id === 'gale') {
+          const n = state.weather.id === 'gale' ? 65 : 40;
+          ctx.strokeStyle = 'rgba(186, 224, 236, 0.28)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let i = 0; i < n; i++) {
+            const rx = ((i * 61 + t * 170) % (canvasW + 40)) - 20;
+            const ry = ((i * 43 + t * 330) % canvasH);
+            ctx.moveTo(rx, ry);
+            ctx.lineTo(rx - 5, ry + 11);
+          }
+          ctx.stroke();
+        }
+
+        // Floating Feedback Texts
+        state.floatTexts = state.floatTexts.filter(ft => {
+          ft.life -= dt;
+          if (ft.life <= 0) return false;
+          const pos = gridToScreen(ft.r, ft.c);
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, ft.life);
+          ctx.font = '800 14px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#091a22';
+          ctx.fillText(ft.text, pos.x + 1, pos.y - 26 - (1.4 - ft.life) * 26 + 1);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, pos.x, pos.y - 26 - (1.4 - ft.life) * 26);
+          ctx.restore();
+          return true;
+        });
+
+        animId = requestAnimationFrame(render);
+      }
+
+      // --- UI Sync ---
+      function updateUI() {
+        const cabin = getCabinTile();
+        const cabinLv = cabin ? cabin.level : 0;
+
+        els.hudTurn.textContent = `Turn ${state.turn}/${state.maxTurns}`;
+        els.hudWeatherIcon.textContent = state.weather.icon;
+        els.hudWeatherName.textContent = state.weather.name;
+        els.hudLumber.textContent = state.lumber;
+        els.hudCabin.textContent = `Lv ${cabinLv}/3`;
+        els.hudJoy.textContent = state.joy;
+        els.hudTrips.textContent = `(${state.trips}/3)`;
+        els.hudHeat.textContent = `${state.heat}%`;
+
+        if (state.allies > 0) {
+          els.hudAlliesBadge.classList.remove('hidden');
+          els.hudAlliesBadge.classList.add('flex');
+          els.hudAllies.textContent = state.allies;
+        } else {
+          els.hudAlliesBadge.classList.add('hidden');
+          els.hudAlliesBadge.classList.remove('flex');
+        }
+
+        els.apPips.textContent = '●'.repeat(state.ap) + '○'.repeat(state.maxAp - state.ap);
+        const busy = state.eventOpen || state.meetingPending || state.gameOver;
+        els.btnEndTurn.disabled = busy;
+        if (state.ap === 0 && !busy) {
+          els.btnEndTurn.classList.add('ring-2', 'ring-amber-300');
+        } else {
+          els.btnEndTurn.classList.remove('ring-2', 'ring-amber-300');
+        }
+
+        renderContextDock();
+      }
+
+      function renderContextDock() {
+        const sel = state.selected;
+        els.tileActions.innerHTML = '';
+        if (!sel) return;
+
+        const tile = getTile(sel.r, sel.c);
+        const bear = getBearAt(sel.r, sel.c);
+        const patrol = getPatrolAt(sel.r, sel.c);
+        const actions = [];
+
+        if (patrol) {
+          els.tileIcon.textContent = patrol.template.icon;
+          els.tileTitle.textContent = patrol.template.name;
+          els.tileTag.textContent = patrol.template.type === 'burn' ? 'BURN RISK' : (patrol.template.type === 'good' ? 'FRIENDLY?' : 'INSPECTOR');
+          els.tileTag.className = `text-[10px] font-extrabold px-1.5 py-0.5 rounded shrink-0 ${
+            patrol.template.type === 'burn' ? 'bg-rose-900 text-rose-100'
+              : patrol.template.type === 'good' ? 'bg-teal-900 text-teal-100' : 'bg-amber-900 text-amber-100'
+          }`;
+          els.tileSubtitle.textContent = patrol.template.agency;
+
+          if (patrol.template.type === 'good') {
+            actions.push({
+              label: '🤠 Meet at Shore',
+              sub: '1 AP • Walk out & share coffee',
+              cls: 'bg-teal-800 hover:bg-teal-700 border-teal-400/60',
+              disabled: state.ap < 1,
+              run: () => {
+                spendAp(1);
+                state.patrols = state.patrols.filter(p => p.id !== patrol.id);
+                startShoreMeeting(patrol);
+              }
+            });
+          } else if (patrol.template.type === 'burn') {
+            actions.push({
+              label: '📻 Ally Redirect',
+              sub: state.allies > 0 ? '1 AP • Send crew away!' : 'Need Friendly Ally',
+              cls: 'bg-indigo-800 hover:bg-indigo-700 border-indigo-400/60',
+              disabled: state.ap < 1 || state.allies < 1,
+              run: () => redirectPatrol(patrol)
+            });
+            actions.push({
+              label: '🐟 Bait Shore Bear',
+              sub: '1 AP • 1🪵 • Block landing',
+              cls: 'bg-amber-800 hover:bg-amber-700 border-amber-400/60',
+              disabled: state.ap < 1 || state.lumber < 1,
+              run: () => lureBearToShore(patrol.c)
+            });
+          } else {
+            actions.push({
+              label: '🤠 Meet & Parley',
+              sub: '1 AP • Walk down to shore',
+              cls: 'bg-amber-800 hover:bg-amber-700 border-amber-400/60',
+              disabled: state.ap < 1,
+              run: () => {
+                spendAp(1);
+                state.patrols = state.patrols.filter(p => p.id !== patrol.id);
+                startShoreMeeting(patrol);
+              }
+            });
+          }
+        } else if (bear) {
+          els.tileIcon.textContent = '🐻';
+          els.tileTitle.textContent = bear.name;
+          els.tileTag.textContent = 'SHORE BEAR';
+          els.tileTag.className = 'text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-orange-950 text-orange-200 shrink-0';
+          els.tileSubtitle.textContent = 'Coastal brown bear on the tide flats';
+
+          actions.push({
+            label: '🔭 Watch Safely',
+            sub: '1 AP • +8❤️ Family Cheers!',
+            cls: 'bg-emerald-800 hover:bg-emerald-700 border-emerald-400/60',
+            disabled: state.ap < 1,
+            run: () => {
+              spendAp(1);
+              triggerFamilyJoy(8, bear.r, bear.c, '+8 ❤️');
+              showToast(`Family watched ${bear.name} fish for pink salmon (+8 Joy)!`);
+              checkWin();
+            }
+          });
+          actions.push({
+            label: '📣 Haze Down Beach',
+            sub: '1 AP • Move bear, +6% Heat',
+            cls: 'bg-amber-800 hover:bg-amber-700 border-amber-400/60',
+            disabled: state.ap < 1,
+            run: () => {
+              spendAp(1);
+              bear.c = clamp(bear.c + (bear.c < 4 ? 2 : -2), 0, GRID - 1);
+              bear.r = 6;
+              state.heat = clamp(state.heat + 6, 0, 100);
+              SFX.bear();
+              addFloatText(bear.r, bear.c, 'Shooed!', '#fde68a');
+              showToast('Airhorn nudged the bear down the beach (+6% Heat).');
+            }
+          });
+        } else if (tile.structure === 'cabin') {
+          els.tileIcon.textContent = '🏡';
+          els.tileTitle.textContent = `Outlaw Cabin Lv ${tile.level}/3`;
+          els.tileTag.textContent = tile.camo ? 'MOSS CAMO' : (tile.terrain === 'spruce' ? 'CANOPY' : 'EXPOSED');
+          els.tileTag.className = `text-[10px] font-extrabold px-1.5 py-0.5 rounded shrink-0 ${tile.camo || tile.terrain === 'spruce' ? 'bg-emerald-900 text-emerald-200' : 'bg-rose-900 text-rose-200'}`;
+          els.tileSubtitle.textContent = 'Your Sitka family sanctuary';
+
+          if (tile.level < 3) {
+            const cost = tile.level === 1 ? 3 : 4;
+            actions.push({
+              label: `🔨 Upgrade Lv ${tile.level + 1}`,
+              sub: `1 AP • ${cost}🪵 • +8❤️`,
+              cls: 'bg-amber-700 hover:bg-amber-600 border-amber-300/60',
+              disabled: state.ap < 1 || state.lumber < cost,
+              run: () => upgradeCabin(tile, cost)
+            });
+          }
+          actions.push({
+            label: '🎣 Family Trip',
+            sub: `1 AP • Big Joy (${state.trips}/3)`,
+            cls: 'bg-teal-700 hover:bg-teal-600 border-teal-300/60',
+            disabled: state.ap < 1,
+            run: () => hostFamilyTrip(tile)
+          });
+          if (!tile.camo) {
+            actions.push({
+              label: '🌿 Moss Camo',
+              sub: '1 AP • 2🪵 • -15% Heat',
+              cls: 'bg-emerald-800 hover:bg-emerald-700 border-emerald-400/60',
+              disabled: state.ap < 1 || state.lumber < 2,
+              run: () => {
+                spendAp(1);
+                state.lumber -= 2;
+                tile.camo = true;
+                state.heat = clamp(state.heat - 15, 0, 100);
+                SFX.build();
+                addFloatText(tile.r, tile.c, 'Camo! -15%', '#6ee7b7');
+                showToast('Moss & spruce boughs hide your roof (-15% Heat)!');
+              }
+            });
+          }
+        } else {
+          const meta = {
+            spruce: { icon: '🌲', name: 'Old-Growth Spruce', tag: 'STEALTH', sub: 'Best hidden cover for your cabin' },
+            stump:  { icon: '🪵', name: 'Cleared Stumps', tag: 'OPEN', sub: 'Visible from floatplanes' },
+            muskeg: { icon: '🫐', name: 'Berry Muskeg', tag: 'BERRIES', sub: 'Sweet wild salmonberries' },
+            creek:  { icon: '💧', name: 'Salmon Creek', tag: 'SALMON', sub: 'Draws shore bears & boosts camp' },
+            shore:  { icon: '🪨', name: 'Gravel Shore', tag: 'BEACH', sub: 'Bear foraging & ranger landing' },
+            water:  { icon: '🌊', name: 'Sitka Sound', tag: 'FJORD', sub: 'Haul lumber from Sitka by skiff' }
+          }[tile.terrain];
+
+          els.tileIcon.textContent = meta.icon;
+          els.tileTitle.textContent = tile.structure ? `${meta.name} (${tile.structure})` : meta.name;
+          els.tileTag.textContent = meta.tag;
+          els.tileTag.className = 'text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 shrink-0';
+          els.tileSubtitle.textContent = meta.sub;
+
+          if (tile.terrain === 'water') {
+            actions.push({
+              label: '🚤 Haul Lumber',
+              sub: '1 AP • +3🪵, +Heat',
+              cls: 'bg-sky-800 hover:bg-sky-700 border-sky-400/60',
+              disabled: state.ap < 1,
+              run: () => {
+                spendAp(1);
+                const gain = state.weather.id === 'gale' ? 2 : 3;
+                const h = Math.round(9 * state.weather.heatMult);
+                state.lumber += gain;
+                state.heat = clamp(state.heat + h, 0, 100);
+                SFX.build();
+                addFloatText(tile.r, tile.c, `+${gain}🪵`, '#fde68a');
+                showToast(`Skiffed +${gain} Lumber from Sitka (+${h}% Heat).`);
+              }
+            });
+          } else if (!tile.structure) {
+            if (!state.cabinPos && (tile.terrain === 'spruce' || tile.terrain === 'muskeg' || tile.terrain === 'stump')) {
+              actions.push({
+                label: '🏡 Build Cabin',
+                sub: '1 AP • 3🪵 (Start Lv1)',
+                cls: 'bg-amber-700 hover:bg-amber-600 border-amber-300/60',
+                disabled: state.ap < 1 || state.lumber < 3,
+                run: () => placeCabin(tile)
+              });
+            }
+            if (tile.terrain === 'spruce') {
+              actions.push({
+                label: '🪓 Harvest Timber',
+                sub: '1 AP • +3🪵 (Clears)',
+                cls: 'bg-emerald-800 hover:bg-emerald-700 border-emerald-400/60',
+                disabled: state.ap < 1,
+                run: () => {
+                  spendAp(1);
+                  tile.terrain = 'stump';
+                  state.lumber += 3;
+                  const h = Math.round(8 * state.weather.heatMult);
+                  state.heat = clamp(state.heat + h, 0, 100);
+                  SFX.chop();
+                  addFloatText(tile.r, tile.c, '+3🪵', '#fde68a');
+                  showToast(`Felled spruce (+3 Lumber, +${h}% Heat).`);
+                }
+              });
+            }
+            if (tile.terrain === 'shore' || tile.terrain === 'creek') {
+              actions.push({
+                label: '🐟 Smokehouse',
+                sub: '1 AP • 2🪵 (+4❤️/turn)',
+                cls: 'bg-teal-800 hover:bg-teal-700 border-teal-400/60',
+                disabled: state.ap < 1 || state.lumber < 2,
+                run: () => {
+                  spendAp(1);
+                  state.lumber -= 2;
+                  tile.structure = 'smokehouse';
+                  SFX.build();
+                  addFloatText(tile.r, tile.c, 'Smokehouse!', '#5eead4');
+                  showToast('Built a cedar smokehouse (+4 Joy/turn—watch for bears!).');
+                }
+              });
+            }
+            if (tile.terrain === 'muskeg') {
+              actions.push({
+                label: '🫐 Pick Berries',
+                sub: '1 AP • +7❤️ Family Cheers!',
+                cls: 'bg-purple-800 hover:bg-purple-700 border-purple-400/60',
+                disabled: state.ap < 1,
+                run: () => {
+                  spendAp(1);
+                  triggerFamilyJoy(7, tile.r, tile.c, '+7 ❤️');
+                  showToast('Family cheered over fresh salmonberries (+7 Joy)!');
+                  checkWin();
+                }
+              });
+            }
+            if (tile.terrain !== 'water') {
+              actions.push({
+                label: '⚡ Bear Fence',
+                sub: '1 AP • 2🪵 (Protects)',
+                cls: 'bg-slate-800 hover:bg-slate-700 border-amber-400/50',
+                disabled: state.ap < 1 || state.lumber < 2,
+                run: () => {
+                  spendAp(1);
+                  state.lumber -= 2;
+                  tile.structure = 'fence';
+                  SFX.build();
+                  addFloatText(tile.r, tile.c, 'Bear Fence!', '#fef08a');
+                  showToast('Strung solar bear fence to protect nearby camp!');
+                }
+              });
+            }
+          }
+        }
+
+        const busy = state.eventOpen || state.meetingPending || state.gameOver;
+        if (actions.length === 0) {
+          const hint = document.createElement('div');
+          hint.className = 'col-span-2 sm:col-span-3 text-xs text-emerald-200/75 py-2 text-center bg-slate-900/60 rounded-xl border border-emerald-800/30';
+          hint.textContent = 'Tap Spruce, Water, Shore, Bear, Patrol Boat, or your Cabin to take action.';
+          els.tileActions.appendChild(hint);
+        } else {
+          actions.forEach(act => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.disabled = Boolean(act.disabled) || busy;
+            b.className = `pill-btn min-h-[50px] px-3 py-2 rounded-xl border text-left flex flex-col justify-center ${act.cls}`;
+            b.innerHTML = `<span class="text-xs sm:text-sm font-extrabold text-white leading-tight">${act.label}</span>
+                           <span class="text-[11px] text-white/85 leading-tight mt-0.5">${act.sub}</span>`;
+            b.addEventListener('click', () => {
+              act.run();
+              updateUI();
+            });
+            els.tileActions.appendChild(b);
+          });
+        }
+      }
+
+      // --- Action Implementations ---
+      function spendAp(n) { state.ap = Math.max(0, state.ap - n); }
+
+      function placeCabin(tile) {
+        spendAp(1);
+        state.lumber -= 3;
+        tile.structure = 'cabin';
+        tile.level = 1;
+        state.cabinPos = { r: tile.r, c: tile.c };
+        state.father.r = tile.r;
+        state.father.c = tile.c;
+        state.father.targetR = tile.r;
+        state.father.targetC = tile.c;
+        const h = Math.round((tile.terrain === 'spruce' ? 8 : 14) * state.weather.heatMult);
+        state.heat = clamp(state.heat + h, 0, 100);
+        SFX.build();
+        addFloatText(tile.r, tile.c, 'Cabin Lv 1!', '#fde68a');
+        showToast('Framed your Outlaw Cabin under the Sitka spruce!');
+      }
+
+      function upgradeCabin(tile, cost) {
+        spendAp(1);
+        state.lumber -= cost;
+        tile.level += 1;
+        const coverBonus = tile.camo ? 0.65 : (tile.terrain === 'spruce' ? 0.8 : 1.15);
+        const h = Math.round(13 * coverBonus * state.weather.heatMult);
+        state.heat = clamp(state.heat + h, 0, 100);
+        triggerFamilyJoy(8, tile.r, tile.c, `Lv ${tile.level}! +8❤️`);
+        showToast(`Cabin upgraded to Level ${tile.level}—the family cheers!`);
+        checkWin();
+      }
+
+      function hostFamilyTrip(tile) {
+        spendAp(1);
+        const base = 12 + tile.level * 4;
+        const gain = Math.round(base * state.weather.joyMult);
+        state.trips += 1;
+        const h = Math.round(8 * state.weather.heatMult);
+        state.heat = clamp(state.heat + h, 0, 100);
+        triggerFamilyJoy(gain, tile.r, tile.c, `+${gain} ❤️ Trip #${state.trips}`);
+        showToast(`Family Trip #${state.trips}! Everyone cheers around the cabin (+${gain} Joy)!`);
+        checkWin();
+      }
+
+      function redirectPatrol(patrol) {
+        spendAp(1);
+        state.heat = clamp(state.heat - 16, 0, 100);
+        state.patrols = state.patrols.filter(p => p.id !== patrol.id);
+        SFX.tap();
+        addFloatText(patrol.r, patrol.c, 'Redirected!', '#a5b4fc');
+        showToast(`Friendly Sitka ally radioed ${patrol.template.name} to another inlet!`);
+      }
+
+      function lureBearToShore(targetCol) {
+        spendAp(1);
+        state.lumber -= 1;
+        const bear = state.bears[0];
+        if (bear) {
+          bear.r = 6;
+          bear.c = clamp(targetCol, 0, GRID - 1);
+          bear.baited = true;
+          SFX.bear();
+          addFloatText(bear.r, bear.c, '🐻 Guarding!', '#fdba74');
+          showToast(`Tossed salmon scraps—${bear.name} moved to guard the shore!`);
+        }
+      }
+
+      // --- Visible Ranger Landing + Father Walking Out to Meet Them (Requirement #6!) ---
+      function startShoreMeeting(patrol) {
+        const meetCol = clamp(patrol.c, 1, GRID - 2);
+        const meetRow = 6; // Gravel shore!
+        state.shoreRanger = { r: meetRow, c: meetCol, template: patrol.template, patrol };
+        state.meetingPending = true;
+        state.father.meeting = false;
+        state.father.walking = true;
+        state.father.targetR = meetRow;
+        state.father.targetC = meetCol;
+        focusCameraOn(meetRow, meetCol, Math.max(cam.zoom, 1.35));
+        SFX.alert();
+        showToast(`${patrol.template.name} stepped ashore—Dad is walking down to meet them!`);
+        updateUI();
+      }
+
+      function returnFatherToCabin() {
+        state.shoreRanger = null;
+        state.father.meeting = false;
+        const home = state.cabinPos || { r: 3, c: 3 };
+        state.father.targetR = home.r;
+        state.father.targetC = home.c;
+        state.father.walking = true;
+      }
+
+      // --- End Turn ---
+      function endTurn() {
+        if (state.eventOpen || state.meetingPending || state.gameOver) return;
+        SFX.tap();
+
+        // 1. Passive Smokehouse Joy
+        let smokeJoy = 0;
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            if (state.grid[r][c].structure === 'smokehouse') {
+              smokeJoy += 4;
+              addFloatText(r, c, '+4 ❤️', '#5eead4');
+            }
+          }
+        }
+        if (smokeJoy > 0) triggerFamilyJoy(smokeJoy, state.cabinPos ? state.cabinPos.r : 3, state.cabinPos ? state.cabinPos.c : 3, `+${smokeJoy} ❤️`);
+
+        // 2. Move Coastal Brown Bears
+        moveBears();
+
+        // 3. Advance Patrols
+        const landing = advancePatrols();
+        if (landing) {
+          startShoreMeeting(landing);
+          return;
+        }
+
+        // 4. Spawn Patrols
+        maybeSpawnPatrol();
+
+        // 5. Bluebird Sun Floatplane Sweep
+        const cabin = getCabinTile();
+        if (state.weather.planeRisk && cabin && !cabin.camo && cabin.terrain !== 'spruce') {
+          state.planeAnim = { row: cabin.r, progress: 0 };
+          state.heat = clamp(state.heat + 12, 0, 100);
+          showToast('☀️ USFS floatplane spotted your exposed roof (+12% Heat)!');
+        }
+
+        finishTurnRollover();
+      }
+
+      function moveBears() {
+        state.bears.forEach(bear => {
+          if (bear.baited) {
+            bear.baited = false;
+            return;
+          }
+          const dirs = [[0, 1], [0, -1], [-1, 0], [1, 0]];
+          const valid = dirs
+            .map(([dr, dc]) => ({ r: bear.r + dr, c: bear.c + dc }))
+            .filter(p => {
+              const t = getTile(p.r, p.c);
+              if (!t || t.terrain === 'water') return false;
+              if (p.r < 4) return false; // Stay along shore, creek, and lower woods
+              if (getBearAt(p.r, p.c)) return false;
+              return true;
+            });
+          if (valid.length > 0) {
+            const target = valid.find(p => {
+              const t = getTile(p.r, p.c);
+              return t.structure === 'smokehouse' && !hasAdjacentFence(p.r, p.c);
+            }) || randPick(valid);
+            bear.r = target.r;
+            bear.c = target.c;
+
+            const t = getTile(bear.r, bear.c);
+            if ((t.structure === 'smokehouse' || t.structure === 'cabin') && !hasAdjacentFence(bear.r, bear.c)) {
+              state.joy = clamp(state.joy - 8, 0, 100);
+              state.lumber = Math.max(0, state.lumber - 1);
+              SFX.bear();
+              addFloatText(bear.r, bear.c, '🐻 Raid! -8❤️', '#fb923c');
+              showToast(`🐻 ${bear.name} raided your unprotected ${t.structure}! Build a Bear Fence!`);
+            }
+          }
+        });
+      }
+
+      function advancePatrols() {
+        let landingPatrol = null;
+        const surviving = [];
+        for (const p of state.patrols) {
+          const nextR = p.r - 1;
+          if (nextR >= 7) {
+            p.r = nextR;
+            surviving.push(p);
+          } else {
+            // Check if a Coastal Brown Bear is guarding the landing!
+            const shoreBear = state.bears.find(b => Math.abs(b.c - p.c) <= 1 && b.r === 6);
+            if (shoreBear && p.template.type !== 'good') {
+              SFX.bear();
+              addFloatText(shoreBear.r, shoreBear.c, '🐻 Bear Blocked Feds!', '#fdba74');
+              state.heat = clamp(state.heat - 10, 0, 100);
+              showToast(`🐻 ${shoreBear.name} stood ground on the gravel bar—${p.template.name} retreated!`);
+            } else {
+              landingPatrol = p;
+            }
+          }
+        }
+        state.patrols = surviving;
+        return landingPatrol;
+      }
+
+      function maybeSpawnPatrol() {
+        if (state.patrols.length >= 2) return;
+        const chance = clamp(state.heat * 0.85 + (state.weather.id === 'sun' ? 15 : -8), 14, 85);
+        if (Math.random() * 100 < chance) {
+          const pool = state.heat >= 52
+            ? AGENT_TEMPLATES.filter(a => a.type === 'burn' || a.type === 'strict')
+            : state.heat >= 25
+              ? AGENT_TEMPLATES
+              : AGENT_TEMPLATES.filter(a => a.type !== 'burn');
+          const tpl = randPick(pool);
+          const col = Math.floor(Math.random() * GRID);
+          if (!getPatrolAt(8, col)) {
+            state.patrols.push({ id: Date.now() + Math.random(), template: tpl, r: 8, c: col });
+            SFX.alert();
+            showToast(`${tpl.icon} ${tpl.name} entered Sitka Sound!`);
+          }
+        }
+      }
+
+      function openPatrolEvent(patrol) {
+        state.eventOpen = true;
+        const tpl = patrol.template;
+        const cabin = getCabinTile();
+        els.evIcon.textContent = tpl.icon;
+        els.evBadge.textContent = `${tpl.agency} • Shoreline Meeting`;
+        els.evTitle.textContent = `Dad Meets ${tpl.name}`;
+        els.evChoices.innerHTML = '';
+
+        if (tpl.type === 'good') {
+          els.evText.textContent = `Dad shakes hands with ${tpl.name} on the gravel bar. "Clean creek, no trash, and a place for the kids," ${tpl.name} smiles. "I won't put this cove on the report."`;
+          addEventChoice('☕ Share Coffee & Smoked Salmon', 'Become Friendly Allies (-20% Heat, +8 Joy, Family Cheers!).', () => {
+            state.allies += 1;
+            state.heat = clamp(state.heat - 20, 0, 100);
+            triggerFamilyJoy(8, state.father.r, state.father.c, 'Ally! +8❤️');
+            showToast(`${tpl.name} is now a Friendly Ally!`);
+          });
+          addEventChoice('🤝 Keep It Polite & Brief', 'Part on good terms (-8% Heat).', () => {
+            state.heat = clamp(state.heat - 8, 0, 100);
+          });
+        } else if (tpl.type === 'strict') {
+          els.evText.textContent = `Dad meets ${tpl.name} at the tide line. ${tpl.name} taps a clipboard: "We heard saws in this cove. I need to inspect above the spruce line."`;
+          addEventChoice('🏕️ Parley as Storm Shelter (1🪵)', 'Talk them down peacefully (-12% Heat).', () => {
+            state.lumber = Math.max(0, state.lumber - 1);
+            state.heat = clamp(state.heat - 12, 0, 100);
+          }, state.lumber < 1);
+          addEventChoice('🌿 Stall & Trust Spruce Camo', cabin && (cabin.camo || countAdjacentSpruce(cabin.r, cabin.c) >= 2) ? 'Strong canopy cover!' : 'Risky without camo!', () => {
+            const safe = !cabin || cabin.camo || countAdjacentSpruce(cabin.r, cabin.c) >= 2 || Math.random() < 0.45;
+            if (safe) {
+              state.heat = clamp(state.heat - 10, 0, 100);
+              showToast(`${tpl.name} scanned the trees and missed your cabin!`);
+            } else {
+              state.heat = clamp(state.heat + 14, 0, 100);
+              state.joy = clamp(state.joy - 8, 0, 100);
+              showToast(`${tpl.name} issued a Trespass Notice (+14% Heat, -8 Joy).`);
+            }
+          });
+        } else {
+          els.evText.textContent = `Dad confronts ${tpl.name} on the gravel shore. ${tpl.name} hoists a red drip torch: "Zero-tolerance federal remediation. If there's an outlaw cabin up there, we're burning it."`;
+          if (state.allies > 0) {
+            addEventChoice('📻 Friendly Ally Radio Redirect', 'Your Sitka ally calls them off (-22% Heat)!', () => {
+              state.heat = clamp(state.heat - 22, 0, 100);
+              triggerFamilyJoy(5, state.father.r, state.father.c, 'Saved! +5❤️');
+              showToast(`Friendly ally sent ${tpl.name} 10 miles south!`);
+            });
+          }
+          addEventChoice('🌿 Misdirect & Rely on Moss Camo', cabin && cabin.camo ? 'High stealth chance!' : 'Exposed—may get torched!', () => {
+            const stealth = !cabin ? 95 : (cabin.camo ? 75 : 30) + (state.weather.id === 'rain' ? 20 : 0);
+            if (Math.random() * 100 < stealth) {
+              state.heat = clamp(state.heat - 16, 0, 100);
+              showToast(`${tpl.name}'s crew searched the wrong ridge and left!`);
+            } else {
+              burnCabin(tpl);
+            }
+          });
+          addEventChoice('🪣 Bucket Brigade & Salvage', 'Save the frame (drops 1 cabin level instead of total loss).', () => {
+            if (cabin) {
+              cabin.burning = 4.0;
+              cabin.level = Math.max(1, cabin.level - 1);
+              cabin.camo = false;
+            }
+            state.heat = clamp(state.heat - 25, 0, 100);
+            state.joy = clamp(state.joy - 10, 0, 100);
+            SFX.fire();
+            showToast(`Doused the flames after ${tpl.name} left!`);
+          });
+        }
+
+        els.modalEvent.classList.remove('hidden');
+        updateUI();
+      }
+
+      function addEventChoice(title, sub, fn, disabled = false) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.disabled = disabled;
+        b.className = 'pill-btn w-full min-h-[52px] text-left px-3.5 py-2.5 rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-600/50 flex flex-col justify-center gap-0.5 cursor-pointer';
+        b.innerHTML = `<span class="text-xs sm:text-sm font-extrabold text-white">${title}</span><span class="text-[11px] text-emerald-200/85">${sub}</span>`;
+        b.addEventListener('click', () => {
+          els.modalEvent.classList.add('hidden');
+          state.eventOpen = false;
+          fn();
+          returnFatherToCabin();
+          if (!state.gameOver) finishTurnRollover();
+          updateUI();
+        });
+        els.evChoices.appendChild(b);
+      }
+
+      function burnCabin(tpl) {
+        const cabin = getCabinTile();
+        SFX.fire();
+        if (!cabin) return;
+        cabin.burning = 4.5;
+        if (cabin.level === 1 && state.weather.id === 'sun') {
+          cabin.structure = null;
+          cabin.level = 0;
+          state.cabinPos = null;
+          endGame(false, 'Burned to Ash', `${tpl.name}'s crew caught your exposed cabin on a dry bluebird day and burned it to the ground.`);
+        } else {
+          cabin.level = Math.max(1, cabin.level - 1);
+          cabin.camo = false;
+          state.heat = clamp(state.heat - 25, 0, 100);
+          state.joy = clamp(state.joy - 12, 0, 100);
+          showToast(`🔥 ${tpl.name} torched your walls! Damp Sitka spruce saved the frame (Lv ${cabin.level}).`);
+        }
+      }
+
+      function finishTurnRollover() {
+        if (checkWin()) return;
+        if (state.turn >= state.maxTurns) {
+          endGame(false, 'October Freeze Arrived', 'Winter gales closed Sitka Sound before you could finish Lv 3 Cabin, 3 Family Trips, and 75 Joy.');
+          return;
+        }
+        state.turn += 1;
+        state.ap = state.maxAp;
+        const r = Math.random();
+        state.weather = r < 0.42 ? WEATHERS[0] : r < 0.72 ? WEATHERS[1] : r < 0.90 ? WEATHERS[2] : WEATHERS[3];
+        state.heat = clamp(state.heat - 4, 0, 100);
+        updateUI();
+      }
+
+      function checkWin() {
+        const cabin = getCabinTile();
+        if (cabin && cabin.level >= 3 && state.trips >= 3 && state.joy >= 75 && !state.gameOver) {
+          endGame(true, 'Sitka Legend: Outlaw Cabin Stands!', `Your Lv 3 family cabin stands hidden under the Tongass spruce, with ${state.trips} joyful trips and coastal brown bears keeping watch on the shore!`);
+          return true;
+        }
+        return false;
+      }
+
+      function endGame(win, title, desc) {
+        state.gameOver = true;
+        const cabin = getCabinTile();
+        if (win) SFX.win();
+        els.endIcon.textContent = win ? '🏡' : '🔥';
+        els.endTitle.textContent = title;
+        els.endTitle.className = win ? 'text-lg font-extrabold text-emerald-300 mb-2' : 'text-lg font-extrabold text-rose-400 mb-2';
+        els.endDesc.textContent = desc;
+        els.endStats.innerHTML = `
+          <div class="bg-slate-900/90 border border-emerald-700/40 rounded-lg p-2">
+            <div class="text-emerald-200/70">Cabin</div>
+            <div class="text-sm font-extrabold text-amber-300">Lv ${cabin ? cabin.level : 0}/3</div>
+          </div>
+          <div class="bg-slate-900/90 border border-emerald-700/40 rounded-lg p-2">
+            <div class="text-emerald-200/70">Trips</div>
+            <div class="text-sm font-extrabold text-teal-300">${state.trips}/3</div>
+          </div>
+          <div class="bg-slate-900/90 border border-emerald-700/40 rounded-lg p-2">
+            <div class="text-emerald-200/70">Joy</div>
+            <div class="text-sm font-extrabold text-emerald-300">${state.joy}</div>
+          </div>
+        `;
+        els.modalEnd.classList.remove('hidden');
+        updateUI();
+      }
+
+      // --- Multi-Touch Pinch-Zoom, Drag-to-Pan & Tap-to-Select ---
+      const activePointers = new Map();
+      let dragStart = null;
+      let didPan = false;
+      let pinchStartDist = null;
+      let pinchStartZoom = 1;
+
+      els.canvas.addEventListener('pointerdown', (e) => {
+        els.canvas.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        cam.targetPanX = null;
+        cam.targetPanY = null;
+
+        if (activePointers.size === 1) {
+          dragStart = { x: e.clientX, y: e.clientY, panX: cam.panX, panY: cam.panY };
+          didPan = false;
+        } else if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          pinchStartZoom = cam.zoom;
+          didPan = true;
+        }
+      });
+
+      els.canvas.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 2 && pinchStartDist) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          cam.zoom = clamp(pinchStartZoom * (dist / pinchStartDist), cam.minZoom, cam.maxZoom);
+          didPan = true;
+        } else if (activePointers.size === 1 && dragStart) {
+          const dx = e.clientX - dragStart.x;
+          const dy = e.clientY - dragStart.y;
+          if (Math.hypot(dx, dy) > 8) didPan = true;
+          if (didPan) {
+            cam.panX = clamp(dragStart.panX + dx, -canvasW * 0.9, canvasW * 0.9);
+            cam.panY = clamp(dragStart.panY + dy, -canvasH * 0.9, canvasH * 0.9);
+          }
+        }
+      });
+
+      function onPointerEnd(e) {
+        if (activePointers.size === 1 && !didPan && !state.eventOpen && !state.meetingPending && !state.gameOver) {
+          const rect = els.canvas.getBoundingClientRect();
+          const hit = screenToGrid(e.clientX - rect.left, e.clientY - rect.top);
+          if (hit) {
+            state.selected = hit;
+            SFX.tap();
+            updateUI();
+          }
+        }
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) pinchStartDist = null;
+        if (activePointers.size === 0) dragStart = null;
+      }
+
+      els.canvas.addEventListener('pointerup', onPointerEnd);
+      els.canvas.addEventListener('pointercancel', onPointerEnd);
+
+      els.canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        cam.zoom = clamp(cam.zoom * factor, cam.minZoom, cam.maxZoom);
+      }, { passive: false });
+
+      // --- Button Bindings ---
+      els.btnZoomIn.addEventListener('click', () => adjustZoom(1.25));
+      els.btnZoomOut.addEventListener('click', () => adjustZoom(0.8));
+      els.btnZoomReset.addEventListener('click', () => {
+        cam.zoom = 1.08;
+        cam.targetPanX = 0;
+        cam.targetPanY = 0;
+        SFX.tap();
+      });
+
+      els.btnEndTurn.addEventListener('click', endTurn);
+      els.btnSound.addEventListener('click', () => {
+        muted = !muted;
+        els.soundIcon.textContent = muted ? '🔇' : '🔊';
+        if (!muted) SFX.tap();
+      });
+      els.btnGuide.addEventListener('click', () => { SFX.tap(); els.modalGuide.classList.remove('hidden'); });
+      els.btnCloseGuide.addEventListener('click', () => { SFX.tap(); els.modalGuide.classList.add('hidden'); });
+      els.btnStart.addEventListener('click', () => {
+        ensureAudio();
+        SFX.cheer();
+        els.modalStart.classList.add('hidden');
+        showToast('Tap the highlighted spruce tile → Build Cabin!');
+      });
+
+      function resetGame() {
+        state = createNewState();
+        cam.zoom = 1.08;
+        cam.panX = 0;
+        cam.panY = 0;
+        cam.targetPanX = null;
+        cam.targetPanY = null;
+        els.modalEnd.classList.add('hidden');
+        els.modalEvent.classList.add('hidden');
+        updateUI();
+      }
+
+      els.btnReset.addEventListener('click', () => { SFX.tap(); resetGame(); });
+      els.btnAgain.addEventListener('click', () => { SFX.tap(); resetGame(); });
+      window.addEventListener('resize', computeBaseMetrics);
+
+      window.onload = function () {
+        computeBaseMetrics();
+        resetGame();
+        if (animId) cancelAnimationFrame(animId);
+        animId = requestAnimationFrame(render);
+      };
+    })();
+  </script>
+</body>
+</html>
