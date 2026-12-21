@@ -26,19 +26,28 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
-          cache-dependency-path: outlaw-cabin-v2/package-lock.json
+          cache-dependency-path: |
+            outlaw-cabin-v2/package-lock.json
+            outlaw-cabin-v3/package-lock.json
 
-      - name: Install & Build v2.0
+      - name: Build v3 (the main site)
+        working-directory: outlaw-cabin-v3
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build v2 (kept at /v2)
         working-directory: outlaw-cabin-v2
         run: |
           npm ci
           npm run build
 
-      - name: Include v1.2 under /v1
+      - name: Put the older versions beside v3
         run: |
-          mkdir -p outlaw-cabin-v2/dist/v1
-          cp outlaw-cabin/index.html outlaw-cabin-v2/dist/v1/index.html
-          touch outlaw-cabin-v2/dist/.nojekyll
+          mkdir -p outlaw-cabin-v3/dist/v1 outlaw-cabin-v3/dist/v2
+          cp outlaw-cabin/index.html outlaw-cabin-v3/dist/v1/index.html
+          cp -r outlaw-cabin-v2/dist/. outlaw-cabin-v3/dist/v2/
+          touch outlaw-cabin-v3/dist/.nojekyll
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -46,7 +55,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: outlaw-cabin-v2/dist
+          path: outlaw-cabin-v3/dist
 
   deploy:
     environment:
